@@ -55,10 +55,10 @@ export function planRole(user) {
   return LEGACY_TO_PLAN[raw] || "crew";
 }
 
-const OPERATOR_VIEWS = ["cockpit", "classic", "treatment_log", "tasks", "parts", "calculators", "sop"];
+const OPERATOR_VIEWS = ["cockpit", "treatment_log", "tasks", "parts", "calculators", "sop"];
 const LEAD_VIEWS = [...OPERATOR_VIEWS, "task_assign", "company_docs_upload"];
 const SUPERVISOR_VIEWS = [...LEAD_VIEWS, "job_setup", "job_log_admin", "approval_queue"];
-const MANAGEMENT_VIEWS = [...SUPERVISOR_VIEWS, "management", "po_signoff", "audit_ledger"];
+const MANAGEMENT_VIEWS = [...SUPERVISOR_VIEWS, "management", "po_signoff"];
 export const VIEW_MATRIX = {
   operator: new Set(OPERATOR_VIEWS),
   lead_op: new Set(LEAD_VIEWS),
@@ -85,7 +85,7 @@ export const isLeadOpOrHigher = (user) => tierRank(tierRole(user)) >= 1;
 // Everything NOT in this set is hidden for guests — pay, schedule, planning, crew admin.
 export const GUEST_ALLOWED_PATHS = new Set([
   "/job", "/live", "/log", "/calc", "/more", "/sop",
-  "/hub", "/live-ops", "/live-ops/classic", "/stress", "/fatigue", "/wellbore", "/reels",
+  "/hub", "/live-ops", "/stress", "/fatigue", "/wellbore", "/reels",
   "/treatment", "/documents", "/erp-template", "/app", "/ctd-calculator",
 ]);
 

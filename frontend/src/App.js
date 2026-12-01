@@ -35,9 +35,8 @@ import ShareRedeemPage from "./pages/ShareRedeemPage";
 import ShadowVerificationPage from "./pages/ShadowVerificationPage";
 import ExecutiveDashboard from "./pages/ExecutiveDashboard";
 import OperatorCockpit from "./pages/OperatorCockpit";
-import ClassicMode from "./pages/ClassicMode";
+import SharedCockpitPage from "./pages/SharedCockpitPage";
 import ApprovalsPage from "./pages/ApprovalsPage";
-import AuditLedgerPage from "./pages/AuditLedgerPage";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ActiveReelProvider } from "./context/ActiveReelContext";
 import { UnitProvider } from "./context/UnitContext";
@@ -67,7 +66,7 @@ const Workbook = lazy(() => import("./pages/WorkbookPage"));
 const WellborePage = lazy(() => import("./pages/WellborePage"));
 const ScreenLoading = () => <div className="job-loading" role="status"><Loader2 className="animate-spin" /> Loading screen...</div>;
 
-const ProtectedRoute = ({ children, feature, view }) => {
+const ProtectedRoute = ({ children, feature, view, sharedOnly = false }) => {
   const { user, loading } = useAuth();
   useRoleView();
   const location = useLocation();
@@ -79,6 +78,7 @@ const ProtectedRoute = ({ children, feature, view }) => {
     );
   }
   if (!user) return <Navigate to="/login" replace />;
+  if (sharedOnly && !["guest", "supervisor", "management"].includes(planRole(user))) return <Navigate to="/job" replace />;
   if (view && !canView(user, view)) return <Navigate to="/job" replace />;
   const tool = toolForPath(location.pathname);
   if (tool && !tool.roles.includes(planRole(user))) return <Navigate to="/job" replace />;
@@ -110,6 +110,7 @@ const AppRouter = () => {
         <Route path="/pricing" element={<Pricing />} />
         <Route path="/payment/success" element={<PaymentSuccess />} />
         <Route path="/payment/cancel" element={<PaymentCancel />} />
+        <Route path="/shared-cockpit" element={<ProtectedRoute sharedOnly><SharedCockpitPage /></ProtectedRoute>} />
         <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
         <Route path="/job" element={<JobPage />} />
         <Route path="/live" element={<ProtectedRoute feature="live_ops" view="cockpit"><OperatorCockpit /></ProtectedRoute>} />
@@ -142,16 +143,13 @@ const AppRouter = () => {
         <Route path="/timecards" element={<ProtectedRoute feature="timecards"><TimecardsPage /></ProtectedRoute>} />
         <Route path="/crew-admin" element={<ProtectedRoute feature="rbac_admin"><RbacAdminPage /></ProtectedRoute>} />
         <Route path="/live-ops" element={<ProtectedRoute feature="live_ops"><OperatorPage /></ProtectedRoute>} />
-        <Route path="/live-ops/classic" element={<ProtectedRoute feature="live_ops" view="classic"><ClassicMode /></ProtectedRoute>} />
         <Route path="/cockpit" element={<ProtectedRoute feature="live_ops" view="cockpit"><OperatorCockpit /></ProtectedRoute>} />
-        <Route path="/classic" element={<ProtectedRoute feature="live_ops" view="classic"><ClassicMode /></ProtectedRoute>} />
         <Route path="/daq" element={<ProtectedRoute feature="daq_ingest"><DaqConfigPage /></ProtectedRoute>} />
         <Route path="/security" element={<ProtectedRoute feature="security_compliance"><SecurityCompliancePage /></ProtectedRoute>} />
         <Route path="/shadow" element={<ProtectedRoute feature="shadow_mode"><ShadowVerificationPage /></ProtectedRoute>} />
         <Route path="/executive" element={<ProtectedRoute feature="exec_dashboard"><ExecutiveDashboard /></ProtectedRoute>} />
         <Route path="/unified-platform" element={<ProtectedRoute feature="fleet_assignments"><UnifiedAegisPlatform /></ProtectedRoute>} />
         <Route path="/approvals" element={<ProtectedRoute feature="manager_dashboard" view="parts"><ApprovalsPage /></ProtectedRoute>} />
-        <Route path="/audit" element={<ProtectedRoute feature="security_compliance" view="audit_ledger"><AuditLedgerPage /></ProtectedRoute>} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes></Suspense>

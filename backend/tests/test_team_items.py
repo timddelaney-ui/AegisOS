@@ -36,6 +36,17 @@ class TestAuth:
         assert "email" in r.json()
 
 
+class TestTeamMembers:
+    def test_owner_cannot_be_removed(self, demo_client, ensure_demo_has_team):
+        team = ensure_demo_has_team
+        me = demo_client.get(f"{BASE_URL}/api/auth/me").json()
+        if team["owner_id"] != me["user_id"]:
+            pytest.skip("Demo user does not own the existing team.")
+        response = demo_client.delete(f"{BASE_URL}/api/teams/{me['user_id']}")
+        assert response.status_code == 400
+        assert "owner cannot be removed" in response.json()["detail"].lower()
+
+
 class TestTeamItemsCRUD:
     def test_list_invalid_kind(self, demo_client, ensure_demo_has_team):
         r = demo_client.get(f"{BASE_URL}/api/team/items/bogus_kind")

@@ -4,11 +4,11 @@
 #   provision_domain_certs.sh            CA + server cert (SAN DNS:$MQTT_DOMAIN) + cloud-consumer client cert
 #
 # Rig certs afterwards: PKI_DIR=infra/prod/pki ACL_FILE=infra/mqtt/acl.conf infra/mqtt/provision_rig_cert.sh rig <org> <rig>
-# Environment: MQTT_DOMAIN (default mqtt.mycoiltubingpocketsupports.tech), PKI_DIR (default ./pki), CERT_DAYS (825).
+# Environment: MQTT_DOMAIN (required), PKI_DIR (default ./pki), CERT_DAYS (825).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MQTT_DOMAIN="${MQTT_DOMAIN:-mqtt.mycoiltubingpocketsupports.tech}"
+MQTT_DOMAIN="${MQTT_DOMAIN:?MQTT_DOMAIN must be set to the configured broker hostname}"
 export PKI_DIR="${PKI_DIR:-$HERE/pki}"
 export ACL_FILE="${ACL_FILE:-$HERE/../mqtt/acl.conf}"
 HELPER="$HERE/../mqtt/provision_rig_cert.sh"

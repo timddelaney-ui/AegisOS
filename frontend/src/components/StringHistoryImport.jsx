@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Upload } from "lucide-react";
 import { API } from "../context/AuthContext";
 import { parseStringHistory, stationsToNodeDamage } from "../lib/stringHistoryImporter";
+import FileDropzone from "./FileDropzone";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -59,7 +60,9 @@ export default function StringHistoryImport({ reel, onDone }) {
       <label className="text-[11px] font-bold text-[#595959] uppercase flex items-center gap-1">
         <Upload className="w-3 h-3" /> Import legacy fatigue history (Cerberus / Reel-Trak / CSV / LAS)
       </label>
-      <input type="file" accept=".csv,.las,.txt" onChange={(e) => onFile(e.target.files?.[0])} className="text-xs mt-1 max-w-full" />
+      <FileDropzone onFiles={(files) => onFile(files[0])} className="rounded border border-dashed border-[#A3A3A3] p-2">
+        <input type="file" accept=".csv,.las,.txt" onChange={(e) => onFile(e.target.files?.[0])} className="text-xs max-w-full" />
+      </FileDropzone>
       {result && (
         <div className="mt-1 text-[11px] space-y-1" role="status">
           {result.errors?.map((m) => <p key={m} className="text-[#B91C1C]">{m}</p>)}

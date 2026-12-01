@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Activity, AlertOctagon, BriefcaseBusiness, ClipboardList, Gauge } from "lucide-react";
+import { AlertOctagon, BriefcaseBusiness, ClipboardList, Gauge } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { planRole, ROLE_LABEL } from "../lib/roles";
 import { useCockpitSignals } from "../hooks/useCockpitSignals";
@@ -17,7 +17,6 @@ const Boundary = Boundaries.WidgetBoundary || Boundaries.default;
 const RIG_KEY = "aegis_cockpit_rig_id";
 const railLinks = [
   { to: "/cockpit", label: "Operator Cockpit", Icon: Gauge },
-  { to: "/classic", label: "Classic Mode", Icon: Activity },
   { to: "/job", label: "Job", Icon: BriefcaseBusiness },
   { to: "/log", label: "Treatment Log / Notes", Icon: ClipboardList },
   { to: "/sop", label: "Emergency SOPs", Icon: AlertOctagon },

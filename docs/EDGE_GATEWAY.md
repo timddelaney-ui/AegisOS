@@ -60,11 +60,10 @@ The dashboard has an authenticated WebSocket fan-out for liveops samples that
 have been committed to the application database, with REST polling fallback.
 This is not a cloud WebSocket ingest route for the rig-PC MQTT publisher. The
 fan-out is in-process and requires a single backend worker; multi-worker
-deployments need shared pub/sub. Provisioning an SSL/TLS certificate for
-`mycoiltubingpocketsupports.tech` also requires control of the domain's DNS and the
-selected hosting platform. Those deployment facts are not available in this
-repository, so the certificate cannot be issued or tested from this code
-change.
+deployments need shared pub/sub. Provisioning production SSL/TLS certificates requires control of the selected
+domains' DNS records and hosting platform. Configure those hostnames in the
+deployment environment before provisioning certificates; no production domain
+is hard-coded in this repository.
 
 ## MQTT broker, burst replay and benchmark
 

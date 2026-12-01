@@ -142,6 +142,35 @@ async def _user_from_session_token(token: Optional[str]) -> Optional[dict]:
         return None
 
     user_doc = await db.users.find_one({"user_id": session_doc["user_id"]}, {"_id": 0})
+    if not user_doc:
+        return None
+    share_link_id = session_doc.get("share_link_id")
+    if share_link_id:
+        share_link = await db.share_links.find_one({"link_id": share_link_id}, {"_id": 0})
+        if not share_link or share_link.get("revoked"):
+            return None
+        share_expiry = share_link.get("expires_at")
+        if isinstance(share_expiry, str):
+            try:
+                share_expiry = datetime.fromisoformat(share_expiry)
+            except ValueError:
+                return None
+        if share_expiry:
+            if not isinstance(share_expiry, datetime):
+                return None
+            if share_expiry.tzinfo is None:
+                share_expiry = share_expiry.replace(tzinfo=timezone.utc)
+            if share_expiry <= datetime.now(timezone.utc):
+                return None
+        user_doc["_share_context"] = {
+            "link_id": share_link_id,
+            "scope": share_link.get("scope") or "live-ops",
+            "target_id": share_link.get("target_id"),
+            "rig_id": share_link.get("rig_id"),
+            "reel_id": share_link.get("reel_id"),
+            "survey_id": share_link.get("survey_id"),
+            "mode": share_link.get("mode") or "readonly",
+        }
     org_id = (user_doc or {}).get("org_id") or (user_doc or {}).get("team_id")
     if user_doc and org_id:
         team = await db.teams.find_one(
@@ -197,6 +226,16 @@ async def liveops_websocket(websocket: WebSocket):
     session_token = websocket.cookies.get("session_token")
     team_id = user["team_id"]
     rig_id = websocket.query_params.get("rig_id") or None
+    if user.get("role") == "guest":
+        share_context = user.get("_share_context") or {}
+        if share_context.get("scope") not in {"all", "live-ops"}:
+            await websocket.close(code=4403)
+            return
+        allowed_rig = share_context.get("rig_id")
+        if not allowed_rig or (rig_id and rig_id != allowed_rig):
+            await websocket.close(code=4403)
+            return
+        rig_id = allowed_rig
     try:
         _require_pilot_rig(user, rig_id)
     except HTTPException:
@@ -561,8 +600,8 @@ async def auth_me(user: dict = Depends(require_user)):
 
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
-PUBLIC_APP_URL = (os.environ.get("PUBLIC_APP_URL") or "https://mycoiltubingpocketsupports.tech").rstrip("/")
-PUBLIC_API_URL = (os.environ.get("PUBLIC_API_URL") or PUBLIC_APP_URL).rstrip("/")
+PUBLIC_APP_URL = (os.environ.get("PUBLIC_APP_URL") or "http://localhost:3000").rstrip("/")
+PUBLIC_API_URL = (os.environ.get("PUBLIC_API_URL") or "http://localhost:8000").rstrip("/")
 
 
 def _oauth_state(nonce: str) -> str:
@@ -1069,6 +1108,34 @@ async def join_team(body: TeamJoin, user: dict = Depends(require_user)):
 async def leave_team(user: dict = Depends(require_user)):
     await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"team_id": None}})
     return {"success": True}
+
+
+@api_router.delete("/teams/{user_id}")
+async def remove_team_member(user_id: str, user: dict = Depends(require_user)):
+    team_id = user.get("team_id")
+    if not team_id:
+        raise HTTPException(400, "Join a team before managing members.")
+    team = await db.teams.find_one({"team_id": team_id}, {"_id": 0, "owner_id": 1})
+    if not team:
+        raise HTTPException(404, "Team not found.")
+    is_owner = user_id == team.get("owner_id")
+    if not is_owner and not _is_manager(user):
+        raise HTTPException(403, "Management role required to remove team members.")
+    if is_owner:
+        raise HTTPException(400, "The team owner cannot be removed.")
+    if user_id == user.get("user_id"):
+        raise HTTPException(400, "Use Leave Team to remove your own membership.")
+    target = await db.users.find_one({"user_id": user_id, "team_id": team_id}, {"_id": 0, "user_id": 1})
+    if not target:
+        raise HTTPException(404, "User not found in your team.")
+
+    await db.users.update_one(
+        {"user_id": user_id, "team_id": team_id},
+        {"$set": {"team_id": None, "role": "crew"}, "$unset": {"org_role": ""}},
+    )
+    await db.rig_lead_assignments.delete_many({"team_id": team_id, "user_id": user_id})
+    await _chain_audit(user, "team.member_removed", target=user_id, meta={"team_id": team_id})
+    return {"success": True, "user_id": user_id}
 
 
 @api_router.get("/teams/me")
@@ -1846,6 +1913,10 @@ class AIChatRequest(BaseModel):
 
 @api_router.post("/ai/chat")
 async def ai_chat(req: AIChatRequest, user: dict = Depends(require_user)):
+    if user.get("role") == "guest":
+        share_context = user.get("_share_context") or {}
+        if share_context.get("mode") != "training" or req.mode != "training":
+            raise HTTPException(403, "AI chat is available only in training share sessions.")
     if get_effective_plan(user) == "free":
         raise HTTPException(403, "AI features require an active trial or Pro subscription")
     if req.mode not in AI_MODES:
@@ -3603,7 +3674,7 @@ def _user_role(u: dict) -> str:
 
 
 def _is_manager(u: dict) -> bool:
-    return _user_role(u) in ("field_manager", "ops_manager") or _is_admin(u)
+    return _user_role(u) in ("field_manager", "ops_manager", "supervisor", "management") or _is_admin(u)
 
 
 @api_router.get("/manager/dashboard")

@@ -1,4 +1,4 @@
-import { enqueue, flush, peekQueue, pendingQueueCount, setQueueSender, resetQueueForTests } from "../offlineQueue";
+import { enqueue, flush, peekQueue, pendingQueueCount, QUEUE_TYPES, removeQueuedById, setQueueSender, resetQueueForTests } from "../offlineQueue";
 
 jest.mock("axios", () => ({ defaults: {}, get: jest.fn(), post: jest.fn() }));
 
@@ -45,4 +45,21 @@ test("a permanently rejected row does not block later rows", async () => {
 
 test("rejects unknown types", async () => {
   await expect(enqueue("bogus", {})).rejects.toThrow();
+});
+
+test("removes a matching pending job-log entry without disturbing other queue items", async () => {
+  const row = await enqueue("job_log", { id: "row-1" });
+  await enqueue("job_log", { id: "row-2" });
+  expect(await removeQueuedById("job_log", "row-1")).toBe(1);
+  expect((await peekQueue()).map((item) => item.payload.id)).toEqual(["row-2"]);
+  expect(row.seq).toBeDefined();
+});
+
+test("routes job-log creation and deletion to the job-scoped API", () => {
+  expect(QUEUE_TYPES.job_log({ id: "row-1", job_id: "job-1" })).toEqual({
+    method: "post", url: "/job-log/rows", data: { id: "row-1", job_id: "job-1" },
+  });
+  expect(QUEUE_TYPES.job_log_delete({ id: "row-1", job_id: "job-1" })).toEqual({
+    method: "delete", url: "/job-log/rows/row-1", params: { job_id: "job-1" },
+  });
 });

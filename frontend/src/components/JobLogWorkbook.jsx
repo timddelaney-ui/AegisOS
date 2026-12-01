@@ -3,9 +3,11 @@ import axios from "axios";
 import { toast } from "sonner";
 import { API, useAuth } from "../context/AuthContext";
 import { FluidTotalizersPanel } from "./operator/FluidTotalizersPanel";
-import { enqueue } from "../utils/offlineQueue";
+import { enqueue, removeQueuedById } from "../utils/offlineQueue";
 import { diffPressure } from "../lib/cockpitTelemetry";
 import { useUnits } from "../context/UnitContext";
+import { useActiveJobSelection } from "../context/ActiveJobContext";
+import { Trash2 } from "lucide-react";
 
 const TABS = ["Operations Log", "Tasks & Assignments", "Parts & Consumables", "Fluids & Totals", "Shift Handover"];
 const ROWS_KEY = "aegis_joblog_rows_v1";
@@ -57,14 +59,32 @@ function WorkbookCell({ column, value, rowIndex, columnIndex, onChange, onCommit
   );
 }
 
-function loadRows() {
-  try { const v = JSON.parse(localStorage.getItem(ROWS_KEY)); if (Array.isArray(v)) return v; } catch { /* fresh log */ }
+function loadRows(storageKey) {
+  let saved;
+  try {
+    saved = JSON.parse(localStorage.getItem(storageKey));
+    if (Array.isArray(saved)) return saved;
+  } catch { /* try a one-time migration from the old unscoped log */ }
+  let legacy;
+  try {
+    legacy = JSON.parse(localStorage.getItem(ROWS_KEY));
+  } catch { /* fresh log */ }
+  if (Array.isArray(legacy)) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(legacy));
+      localStorage.removeItem(ROWS_KEY);
+    } catch (error) {
+      console.error("Could not migrate job-log entries to the active job", error);
+    }
+    return legacy;
+  }
   return [];
 }
 
 // Persist via API when reachable; otherwise queue. 404/405 = no job-log endpoint, stay local.
-async function persistRow(row) {
+async function persistRow(row, jobId) {
   const { synced, ...payload } = row;
+  payload.job_id = jobId;
   if (typeof navigator !== "undefined" && navigator.onLine === false) { await enqueue("job_log", payload); return "queued"; }
   try {
     await axios.post(`${API}/job-log/rows`, payload, { withCredentials: true });
@@ -81,19 +101,78 @@ async function persistRow(row) {
 function OperationsLog({ signals }) {
   const { user } = useAuth();
   const units = useUnits();
+  const { jobId } = useActiveJobSelection();
+  const storageKey = `${ROWS_KEY}:${jobId}`;
   const by = user?.name || "";
-  const [rows, setRows] = useState(loadRows);
+  const [rows, setRows] = useState(() => loadRows(storageKey));
   const [state, setState] = useState({});
   const gridRef = useRef(null);
-  useEffect(() => { try { localStorage.setItem(ROWS_KEY, JSON.stringify(rows.slice(-500))); } catch { /* storage full */ } }, [rows]);
+  useEffect(() => {
+    let cancelled = false;
+    setRows(loadRows(storageKey));
+    setState({});
+    if (isOffline()) return undefined;
+    axios.get(`${API}/job-log/rows`, { params: { job_id: jobId }, withCredentials: true })
+      .then(({ data }) => {
+        if (cancelled) return;
+        const merged = new Map(loadRows(storageKey).filter((row) => !row.synced).map((row) => [row.id, row]));
+        for (const row of data?.rows || []) merged.set(row.id, { ...row, synced: true });
+        setRows([...merged.values()]);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          console.warn("[JobLog] server sync unavailable", error?.response?.status || error?.message);
+          if (error.response?.status !== 404) toast.warning("Job log is local-only until server sync is available.");
+        }
+      });
+    return () => { cancelled = true; };
+  }, [storageKey, jobId]);
+  useEffect(() => { try { localStorage.setItem(storageKey, JSON.stringify(rows.slice(-500))); } catch { /* storage full */ } }, [rows, storageKey]);
 
   const focusCell = (r, c) => gridRef.current?.querySelector(`[data-cell="${r}-${c}"]`)?.focus();
   const addRow = (row) => { setRows((rs) => [...rs, row]); return row; };
   const update = (id, key, value) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, [key]: value, synced: false } : r)));
   const commit = async (row) => {
-    const res = await persistRow(row);
-    setState((s) => ({ ...s, [row.id]: res }));
-    if (res === "queued") toast.info("Offline — row queued for sync");
+    try {
+      const res = await persistRow(row, jobId);
+      setState((s) => ({ ...s, [row.id]: res }));
+      if (res === "sent") setRows((rs) => rs.map((item) => (item.id === row.id ? { ...item, synced: true } : item)));
+      if (res === "queued") toast.info("Offline — row queued for sync");
+      if (res === "rejected") toast.error("The server rejected this job-log entry. It remains saved locally.");
+    } catch (error) {
+      console.error("Could not save job-log entry", error);
+      setState((s) => ({ ...s, [row.id]: "failed" }));
+      toast.error("The job-log entry could not be saved or queued.");
+    }
+  };
+  const removeRow = async (row) => {
+    if (!window.confirm("Remove this job-log entry?")) return;
+    try {
+      const unsent = await removeQueuedById("job_log", row.id);
+      await removeQueuedById("job_log_delete", row.id);
+      if (!unsent && row.synced) {
+        const payload = { id: row.id, job_id: jobId };
+        if (isOffline()) await enqueue("job_log_delete", payload);
+        else {
+          try {
+            await axios.delete(`${API}/job-log/rows/${encodeURIComponent(row.id)}`, { params: { job_id: jobId }, withCredentials: true });
+          } catch (error) {
+            if (error?.response && error.response.status < 500) throw error;
+            await enqueue("job_log_delete", payload);
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Could not remove job-log entry", error);
+      toast.error(error.response?.data?.detail || "The entry could not be removed.");
+      return;
+    }
+    setRows((current) => current.filter((entry) => entry.id !== row.id));
+    setState((current) => {
+      const next = { ...current };
+      delete next[row.id];
+      return next;
+    });
   };
   const stamp = () => {
     const row = blankRow(by);
@@ -127,7 +206,7 @@ function OperationsLog({ signals }) {
       <div className="overflow-auto max-h-[360px] border border-[#475569] rounded" ref={gridRef}>
         <table className="min-w-full border-collapse" data-testid="ops-log-grid">
           <thead>
-            <tr>{COLUMNS.map((c) => <th key={c.key} className="sticky top-0 z-10 bg-[#1E293B] text-slate-200 text-xs text-left px-2 py-1.5 border border-[#475569]">{c.label}{c.dim ? ` (${units.label(c.dim)})` : ""}</th>)}<th className="sticky top-0 z-10 bg-[#1E293B] text-xs px-2 border border-[#475569]">Sync</th></tr>
+            <tr>{COLUMNS.map((c) => <th key={c.key} className="sticky top-0 z-10 bg-[#1E293B] text-slate-200 text-xs text-left px-2 py-1.5 border border-[#475569]">{c.label}{c.dim ? ` (${units.label(c.dim)})` : ""}</th>)}<th className="sticky top-0 z-10 bg-[#1E293B] text-xs px-2 border border-[#475569]">Sync</th><th className="sticky top-0 z-10 bg-[#1E293B] text-xs px-2 border border-[#475569]">Action</th></tr>
           </thead>
           <tbody>
             {rows.map((row, r) => (
@@ -136,14 +215,19 @@ function OperationsLog({ signals }) {
                   <td key={c.key} className={`p-0 ${c.wide ? "min-w-[240px]" : "min-w-[90px]"}`}>
                     <WorkbookCell column={c} value={row[c.key]} rowIndex={r} columnIndex={ci}
                       onChange={(value) => update(row.id, c.key, value)}
-                      onCommit={() => { if (!row.synced && state[row.id] !== "sent") { commit(row); setRows((rs) => rs.map((x) => (x.id === row.id ? { ...x, synced: true } : x))); } }}
+                      onCommit={() => { if (!row.synced && state[row.id] !== "sent") commit(row); }}
                       onKeyDown={(e) => onKeyDown(e, r, ci)} />
                   </td>
                 ))}
                 <td className="px-2 text-[10px] text-slate-400 border border-[#475569]">{state[row.id] || (row.synced ? "saved" : "")}</td>
+                <td className="px-1 text-center border border-[#475569]">
+                  <button type="button" aria-label={`Remove job-log entry ${r + 1}`} onClick={() => removeRow(row)} className="rounded p-1 text-[#FDA4AF] hover:bg-red-950">
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={COLUMNS.length + 1} className="text-center text-slate-400 text-sm py-4">No entries yet — Add Row or Stamp Live Telemetry.</td></tr>}
+            {!rows.length && <tr><td colSpan={COLUMNS.length + 2} className="text-center text-slate-400 text-sm py-4">No entries yet — Add Row or Stamp Live Telemetry.</td></tr>}
           </tbody>
         </table>
       </div>

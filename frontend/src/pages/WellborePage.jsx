@@ -18,7 +18,8 @@ import { PlugManagerModal, PLUG_TYPES } from "../components/operator/PlugManager
 import { useOperatorUnits } from "../components/operator/useOperatorUnits";
 import { DEMO_WELLBORE } from "../lib/wellboreGeometry";
 import { PLUGS } from "../lib/operatorConfig";
-import { stationAt, surveyTD, DLS_WARN, DLS_CRIT } from "../lib/surveyInterp";
+import { isValidSurvey, stationAt, surveyTD, DLS_WARN, DLS_CRIT } from "../lib/surveyInterp";
+import FileDropzone from "../components/FileDropzone";
 
 const errorMessage = (error, fallback) => typeof error?.response?.data?.detail === "string"
   ? error.response.data.detail : fallback;
@@ -32,7 +33,10 @@ export default function WellborePage() {
   const seed = useJobPrefill();
   const canUpload = !isGuest(user) && (!user?.team_id || isSupervisorOrHigher(user));
   const surveysKey = `api_cache:${user?.user_id}:/surveys:{}`;
-  const [surveys, setSurveys] = useState(() => getStateSync(surveysKey, null)?.data?.surveys || []);
+  const [surveys, setSurveys] = useState(() => {
+    const cached = getStateSync(surveysKey, null)?.data?.surveys;
+    return Array.isArray(cached) ? cached.filter(isValidSurvey) : [];
+  });
   const activeId = job.well.surveyId;
   const [loadError, setLoadError] = useState(null);
   const [file, setFile] = useState(null);
@@ -66,7 +70,7 @@ export default function WellborePage() {
   const refresh = useCallback(async () => {
     try {
       const { data } = await axios.get(`${API}/surveys`, { withCredentials: true });
-      const list = (data.surveys || []).filter((item) => item.stations?.length > 1);
+      const list = (Array.isArray(data.surveys) ? data.surveys : []).filter(isValidSurvey);
       setSurveys(list);
       setState(surveysKey, { data, savedAt: new Date().toISOString() });
       setLoadError(null);
@@ -149,7 +153,9 @@ export default function WellborePage() {
     <div className="min-h-screen ca-console-shell text-slate-100">
       <p className="job-muted px-3 py-2">View depth snapshot: {seed.source}. Survey geometry is not a live measurement.</p>
       <Phase1PageHeader title="Wellbore & Plugs" subtitle="Explore the well path, locate plugs and inspect the bit."
-        right={!isDemo && user?.team_id === survey.team_id && user?.team_id ? <ShareLinksButton scope="wellbore" compact /> : null} />
+        right={!isDemo && user?.team_id === survey.team_id && user?.team_id
+          ? <ShareLinksButton scope="wellbore" targetId={survey.survey_id} surveyId={survey.survey_id} compact />
+          : null} />
       <div className="max-w-6xl mx-auto p-3 space-y-4 pb-24">
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
           <span className={isDemo ? "text-amber-300" : "text-emerald-300"}>
@@ -210,11 +216,13 @@ export default function WellborePage() {
         {canUpload && <details className="ca-glass p-4" open={isDemo && !surveys.length}>
           <summary className="cursor-pointer text-sm font-bold"><Upload className="inline w-4 h-4 mr-2 text-orange-400" />Upload your survey</summary>
           <p className="my-3 text-xs text-slate-400">CSV columns: <code>md_ft, inc_deg, azi_deg</code>. Depths must be feet. PDFs and job programs are not survey CSVs. {user?.team_id ? "Saved to your team workspace." : "Saved privately to your account; no team required."}</p>
-          <div className="flex flex-wrap gap-3">
-            <input aria-label="Well name" data-testid="survey-name" value={wellName} onChange={(event) => setWellName(event.target.value)} placeholder="Well name" className="min-w-0 w-full sm:flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
-            <input aria-label="Survey CSV file" ref={fileInput} data-testid="survey-file" type="file" accept=".csv,.txt" onChange={(event) => setFile(event.target.files?.[0] || null)} className="max-w-full text-xs" />
-            <button data-testid="survey-upload" onClick={upload} disabled={uploading} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-bold disabled:opacity-50">{uploading ? "Saving..." : "Save survey"}</button>
-          </div>
+          <FileDropzone onFiles={(files) => setFile(files[0])} className="rounded-lg border border-dashed border-slate-600 p-3">
+            <div className="flex flex-wrap gap-3">
+              <input aria-label="Well name" data-testid="survey-name" value={wellName} onChange={(event) => setWellName(event.target.value)} placeholder="Well name" className="min-w-0 w-full sm:flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
+              <input aria-label="Survey CSV file" ref={fileInput} data-testid="survey-file" type="file" accept=".csv,.txt" onChange={(event) => setFile(event.target.files?.[0] || null)} className="max-w-full text-xs" />
+              <button data-testid="survey-upload" onClick={upload} disabled={uploading} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-bold disabled:opacity-50">{uploading ? "Saving..." : "Save survey"}</button>
+            </div>
+          </FileDropzone>
         </details>}
       </div>
       {managePlugs && !isDemo && <PlugManagerModal plugs={plugRecords} canEdit={canEditPlugs} wellName={survey.well_name}

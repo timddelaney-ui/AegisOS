@@ -71,6 +71,15 @@ def require_supervisor(user: dict) -> dict:
     return user
 
 
+def require_shared_scope(user: dict, allowed_scopes: set[str]) -> Optional[dict]:
+    if not is_guest(user):
+        return None
+    context = user.get("_share_context")
+    if not context or context.get("scope") not in allowed_scopes:
+        raise HTTPException(403, "This shared link does not include that data.")
+    return context
+
+
 def require_management(user: dict) -> dict:
     if not is_management(user):
         raise HTTPException(403, "Management role required.")
@@ -317,6 +326,13 @@ def register_phase1(
         rig_id: Optional[str] = None,
         user: dict = Depends(require_user),
     ):
+        share = require_shared_scope(user, {"all", "live-ops"})
+        if share:
+            if not share.get("rig_id"):
+                raise HTTPException(403, "This shared link is not assigned to a rig.")
+            if rig_id and rig_id != share["rig_id"]:
+                raise HTTPException(403, "This shared link is limited to its assigned rig.")
+            rig_id = share["rig_id"]
         check_pilot_rig(user, rig_id)
         team_id = user.get("team_id")
         if not team_id:
@@ -742,6 +758,15 @@ def register_phase1(
 
     @api_router.get("/fatigue/state")
     async def get_fatigue(reel_id: str, user: dict = Depends(require_user)):
+        share = require_shared_scope(user, {"all", "fatigue", "reels"})
+        if share:
+            authorized_reel_id = share.get("reel_id") or (
+                share.get("target_id") if share.get("scope") in {"fatigue", "reels"} else None
+            )
+            if not authorized_reel_id:
+                raise HTTPException(403, "This shared link is not assigned to a reel.")
+            if reel_id != authorized_reel_id:
+                raise HTTPException(403, "This shared link is limited to its assigned reel.")
         team_id = user.get("team_id")
         if not team_id:
             raise HTTPException(400, "No team.")
@@ -944,12 +969,28 @@ def register_phase1(
 
     @api_router.get("/surveys")
     async def list_surveys(user: dict = Depends(require_user)):
-        docs = await db.surveys.find(wellbore_scope(user), {"_id": 0}).sort("created_at", -1).to_list(100)
+        share = require_shared_scope(user, {"all", "wellbore"})
+        query = wellbore_scope(user)
+        if share:
+            survey_id = share.get("survey_id") or (share.get("target_id") if share.get("scope") == "wellbore" else None)
+            if not survey_id:
+                raise HTTPException(403, "This shared link is not assigned to a wellbore.")
+            query["survey_id"] = survey_id
+        docs = await db.surveys.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
         active = next((d["survey_id"] for d in docs if d.get("is_active")), None)
         return {"surveys": [ser(d) for d in docs], "active_survey_id": active}
 
     @api_router.get("/surveys/{survey_id}")
     async def get_survey(survey_id: str, user: dict = Depends(require_user)):
+        share = require_shared_scope(user, {"all", "wellbore"})
+        if share:
+            authorized_survey_id = share.get("survey_id") or (
+                share.get("target_id") if share.get("scope") == "wellbore" else None
+            )
+            if not authorized_survey_id:
+                raise HTTPException(403, "This shared link is not assigned to a wellbore.")
+            if survey_id != authorized_survey_id:
+                raise HTTPException(403, "This shared link is limited to its assigned wellbore.")
         s = await db.surveys.find_one({"survey_id": survey_id, **wellbore_scope(user)}, {"_id": 0})
         if not s:
             raise HTTPException(404, "Survey not found.")
@@ -1109,6 +1150,60 @@ def register_phase1(
         return {"success": True}
 
     # -----------------------------------------------------------------
+    # Job log is scoped to the current job and tenant; guest share sessions are read-only.
+    class JobLogRow(BaseModel):
+        id: str = Field(min_length=1, max_length=128)
+        job_id: str = Field(min_length=1, max_length=128)
+        time: str = Field(default="", max_length=40)
+        depth: str = Field(default="", max_length=40)
+        coil: str = Field(default="", max_length=40)
+        wh: str = Field(default="", max_length=40)
+        diff: str = Field(default="", max_length=40)
+        weight: str = Field(default="", max_length=40)
+        pump: str = Field(default="", max_length=40)
+        notes: str = Field(default="", max_length=4000)
+        by: str = Field(default="", max_length=160)
+        status: str = Field(default="Draft", max_length=40)
+
+    def job_log_scope(user: dict, job_id: str) -> dict:
+        scope = {"job_id": job_id}
+        if user.get("team_id"):
+            scope["team_id"] = user["team_id"]
+        else:
+            scope["user_id"] = user["user_id"]
+        return scope
+
+    @api_router.get("/job-log/rows")
+    async def list_job_log_rows(job_id: str, user: dict = Depends(require_user)):
+        if is_guest(user):
+            raise HTTPException(403, "Shared viewers cannot access editable job logs.")
+        rows = await db.job_log_rows.find(job_log_scope(user, job_id), {"_id": 0}).sort("created_at", 1).to_list(500)
+        return {"rows": [_serialize(row) for row in rows]}
+
+    @api_router.post("/job-log/rows")
+    async def save_job_log_row(body: JobLogRow, user: dict = Depends(require_user)):
+        if is_guest(user):
+            raise HTTPException(403, "Shared viewers cannot edit job logs.")
+        now = now_utc()
+        scope = {**job_log_scope(user, body.job_id), "id": body.id}
+        row = body.model_dump()
+        row.update({"team_id": user.get("team_id"), "user_id": user["user_id"], "updated_at": now})
+        await db.job_log_rows.update_one(
+            scope,
+            {"$set": row, "$setOnInsert": {"created_at": now, "created_by": user.get("email")}},
+            upsert=True,
+        )
+        return {"success": True, "row": _serialize(row)}
+
+    @api_router.delete("/job-log/rows/{row_id}")
+    async def delete_job_log_row(row_id: str, job_id: str, user: dict = Depends(require_user)):
+        if is_guest(user):
+            raise HTTPException(403, "Shared viewers cannot edit job logs.")
+        result = await db.job_log_rows.delete_one({**job_log_scope(user, job_id), "id": row_id})
+        if result.deleted_count == 0:
+            raise HTTPException(404, "Job-log entry not found.")
+        return {"success": True, "id": row_id}
+
     # MODULE B — Daily Tasks + Job Packages
     # -----------------------------------------------------------------
     class TaskCreate(BaseModel):
@@ -2164,6 +2259,9 @@ def register_phase1(
         scope: Optional[str] = "live-ops"          # which page: live-ops | stress | fatigue | wellbore | reels | treatment | job
         mode: Optional[str] = "readonly"           # readonly | training (training adds AI panel on shared page)
         target_id: Optional[str] = None            # e.g. reel_id or job_id when the scope needs one
+        rig_id: Optional[str] = Field(None, max_length=64)
+        reel_id: Optional[str] = Field(None, max_length=64)
+        survey_id: Optional[str] = Field(None, max_length=64)
 
     ALLOWED_SCOPES = {"live-ops", "stress", "fatigue", "wellbore", "reels", "treatment", "job", "all"}
     ALLOWED_MODES = {"readonly", "training"}
@@ -2194,6 +2292,8 @@ def register_phase1(
             "link_id": link_id, "team_id": team_id, "token": token,
             "label": (body.label or "Client view").strip()[:80],
             "scope": scope, "mode": mode, "target_id": (body.target_id or None),
+            "rig_id": (body.rig_id or None), "reel_id": (body.reel_id or None),
+            "survey_id": (body.survey_id or None),
             "ttl_hours": ttl_hours,
             "created_by": user["email"], "created_at": now,
             "expires_at": expires_at, "revoked": False,
@@ -2635,23 +2735,22 @@ def register_phase1(
         # Route the shared viewer to the correct tool, with training-mode flag
         scope = (link.get("scope") or "live-ops").lower()
         mode = (link.get("mode") or "readonly").lower()
-        route_map = {
-            "live-ops": "/live-ops",
-            "stress": "/stress",
-            "fatigue": "/fatigue",
-            "wellbore": "/wellbore",
-            "reels": "/reels",
-            "treatment": "/treatment",
-            "job": "/live-ops",
-            "all": "/hub",
-        }
-        redirect = route_map.get(scope, "/live-ops")
+        from urllib.parse import urlencode
+        share_query = {"scope": scope}
+        if link.get("target_id"):
+            share_query["target_id"] = str(link["target_id"])
+        for key in ("rig_id", "reel_id", "survey_id"):
+            if link.get(key):
+                share_query[key] = str(link[key])
+        redirect = f"/shared-cockpit?{urlencode(share_query)}"
         if mode == "training":
-            # Append training query flag so the UI shows "TRAINING SIMULATION" banner + AI panel
-            redirect = f"{redirect}?training=1"
+            share_query["training"] = "1"
+            redirect = f"/shared-cockpit?{urlencode(share_query)}"
         return {
             "success": True, "redirect": redirect,
             "scope": scope, "mode": mode, "target_id": link.get("target_id"),
+            "rig_id": link.get("rig_id"), "reel_id": link.get("reel_id"),
+            "survey_id": link.get("survey_id"),
             "label": link.get("label"), "team_id": link["team_id"],
         }
 

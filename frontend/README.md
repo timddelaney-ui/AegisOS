@@ -49,7 +49,7 @@ include zero and expand for negative or overrange values rather than rescaling
 each pen to its latest fluctuations. Traces are not smoothed; missing readings and
 gaps over 30 seconds break the line.
 
-Use **Display units** in the cockpit or Classic Mode to switch between Imperial
+Use **Display units** in the cockpit to switch between Imperial
 (psi, lbs, ft, ft/min, bpm) and Metric (MPa, daN, m, m/min, L/min), following the
 existing field-unit conventions. Chart axes, readouts, encoders, fatigue depths,
 buckling labels and workbook numeric cells follow this preference. Workbook edits

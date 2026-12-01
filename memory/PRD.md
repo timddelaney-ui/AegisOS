@@ -1019,7 +1019,7 @@ gets a taste of the top shelf while BETA_UNLOCK is on.
 
 
 ## 2026-06 — Main Operator Screen (user-supplied component) integrated
-- `/live-ops` now renders `OperatorPage` → `MainOperatorScreen` (user's design); old console moved to `/live-ops/classic` (dossier, annotations, playback still there).
+- `/live-ops` renders `OperatorPage` → `MainOperatorScreen`; the retired alternate console is no longer routed.
 - Wired to global UnitContext (SI/IMP buttons call setSystem; canonical imperial storage, display conversion incl. extra dims slurry/proppant/N2/torque in `lib/operatorConfig.js`).
 - LIVE mode polls `/api/liveops/stream` @1 Hz (fresh <5 s → "LIVE DAQ"; else "DAQ STALE • SIM FALLBACK"); SIM ticker with 1x/5x/10x, depth slider, reset; STANDBY freezes.
 - 3D Live trajectory canvas (DPR-aware, responsive) + Old Pen Graph strip chart w/ 6 pen toggles; plug tally ahead/passed; dynamic alarm badge from warn/crit.

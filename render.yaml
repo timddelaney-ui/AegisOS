@@ -1,5 +1,6 @@
 # One-click backend deploy: Render -> New -> Blueprint -> pick this repo.
-# Then attach api.mycoiltubingpocketsupports.tech under the service's Custom Domains.
+# Production domain is mycoiltubingpocketsupports.tech; keep Render's API custom
+# domain and allowed frontend origins aligned with the deployment settings.
 services:
   - type: web
     name: aegis-api

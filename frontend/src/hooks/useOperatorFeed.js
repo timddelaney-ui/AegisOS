@@ -14,7 +14,7 @@ const isFresh = (sample) => {
 };
 
 // Extracted from MainOperatorScreen: feed timing, freshness and physics remain unchanged.
-export function useOperatorFeed({ rigId, feedMode, minFt, maxFt }) {
+export function useOperatorFeed({ rigId, feedMode, minFt, maxFt, enabled = true }) {
   const [telemetry, setTelemetry] = useState(SEED_TELEMETRY);
   const [liveStale, setLiveStale] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
@@ -24,16 +24,17 @@ export function useOperatorFeed({ rigId, feedMode, minFt, maxFt }) {
   const push = (next) => { historyRef.current = [...historyRef.current.slice(-(MAX_HISTORY_SAMPLES - 1)), next]; return next; };
 
   useEffect(() => {
-    if (feedMode === "STANDBY" || !isSimRunning) return;
+    if (!enabled || feedMode === "STANDBY" || !isSimRunning) return;
     if (feedMode === "LIVE" && !liveStale) return;
     const id = setInterval(() => {
       setLastLiveSample(null);
       setTelemetry((prev) => push(simTick(prev, playbackSpeed, minFt, maxFt)));
     }, SIM_TICK_MS);
     return () => clearInterval(id);
-  }, [isSimRunning, feedMode, playbackSpeed, liveStale, minFt, maxFt]);
+  }, [enabled, isSimRunning, feedMode, playbackSpeed, liveStale, minFt, maxFt]);
 
   useEffect(() => {
+    if (!enabled) return;
     if (feedMode !== "LIVE") { setLiveStale(false); return; }
     let cancelled = false;
     let socket = null;
@@ -130,7 +131,7 @@ export function useOperatorFeed({ rigId, feedMode, minFt, maxFt }) {
       if (staleTimer !== null) clearInterval(staleTimer);
       socket?.close();
     };
-  }, [feedMode, rigId]);
+  }, [enabled, feedMode, rigId]);
   return useMemo(() => ({ telemetry, setTelemetry, liveStale, playbackSpeed, setPlaybackSpeed, isSimRunning, setIsSimRunning, historyRef, lastLiveSample }),
     [telemetry, liveStale, playbackSpeed, isSimRunning, lastLiveSample]);
 }

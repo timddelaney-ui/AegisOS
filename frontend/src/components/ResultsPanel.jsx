@@ -7,6 +7,7 @@ import {
   Info,
   CheckCircle2,
 } from "lucide-react";
+import { useUnits } from "../context/UnitContext";
 
 const warningStyle = {
   danger: {
@@ -24,7 +25,9 @@ const warningStyle = {
 };
 
 const ResultsPanel = ({ data }) => {
+  const units = useUnits();
   if (!data) return null;
+  const unitSystem = units.isMetric ? "SI" : "API";
   const { results = [], warnings = [], formula, reference } = data;
 
   return (
@@ -98,13 +101,13 @@ const ResultsPanel = ({ data }) => {
           {formula && (
             <div className="flex items-start gap-1.5">
               <Info className="w-3 h-3 text-[#FF6B1A] flex-shrink-0 mt-0.5" strokeWidth={2.5} />
-              <p className="text-[10px] font-mono text-[#333] leading-snug">{formula}</p>
+              <p className="text-[10px] font-mono text-[#333] leading-snug"><span className="font-sans font-bold text-[#595959]">Formula ({unitSystem}): </span>{formula}</p>
             </div>
           )}
           {reference && (
             <div className="flex items-start gap-1.5">
               <BookOpen className="w-3 h-3 text-[#595959] flex-shrink-0 mt-0.5" strokeWidth={2.5} />
-              <p className="text-[10px] text-[#595959] leading-snug">{reference}</p>
+              <p className="text-[10px] text-[#595959] leading-snug"><span className="font-semibold">Reference ({unitSystem} display): </span>{reference}</p>
             </div>
           )}
         </div>

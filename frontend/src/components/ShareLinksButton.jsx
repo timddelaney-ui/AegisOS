@@ -17,10 +17,15 @@ const TTL_OPTIONS = [
  * Universal share link button. Drops onto any tool page.
  * Props:
  *   scope         'live-ops' | 'stress' | 'fatigue' | 'wellbore' | 'reels' | 'treatment' | 'job' | 'all'
- *   targetId      optional (e.g. active reel_id)
+ *   targetId      optional scope-specific id
+ *   rigId         rig whose live telemetry is shared
+ *   reelId        reel whose fatigue state is shared
+ *   surveyId      wellbore survey to share
  *   compact       render as icon-only when true
  */
-export default function ShareLinksButton({ scope = "live-ops", targetId = null, compact = false }) {
+export default function ShareLinksButton({
+  scope = "live-ops", targetId = null, rigId = null, reelId = null, surveyId = null, compact = false,
+}) {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [links, setLinks] = useState([]);
@@ -40,6 +45,7 @@ export default function ShareLinksButton({ scope = "live-ops", targetId = null, 
     try {
       const r = await axios.post(`${API}/share-links`, {
         label, ttl_hours: ttlHours, scope, mode, target_id: targetId,
+        rig_id: rigId, reel_id: reelId, survey_id: surveyId,
       }, { withCredentials: true });
       const fullUrl = `${window.location.origin}${r.data.share_url_path}`;
       try {

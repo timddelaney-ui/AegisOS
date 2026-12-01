@@ -8,9 +8,10 @@ import { API } from "../context/AuthContext";
 
 export * from "../lib/offlineQueue";
 
-// Real server routes: job-log rows are treatment entries, task completion is PATCH /tasks/{id}.
+// Real server routes: job-log rows sync by active job ID; task completion is PATCH /tasks/{id}.
 export const QUEUE_TYPES = {
-  job_log: (p) => ({ method: "post", url: `/treatments/${p.treatment_id}/entries`, data: { ...p, treatment_id: undefined } }),
+  job_log: (p) => ({ method: "post", url: "/job-log/rows", data: p }),
+  job_log_delete: (p) => ({ method: "delete", url: `/job-log/rows/${encodeURIComponent(p.id)}`, params: { job_id: p.job_id } }),
   task_completion: (p) => ({ method: "patch", url: `/tasks/${p.task_id}`, data: { status: "done" } }),
   parts_request: (p) => ({ method: "post", url: "/approvals/requests", data: p }),
 };
@@ -75,6 +76,15 @@ async function notify() {
 
 export const pendingQueueCount = async () => (await readAll()).filter((r) => !r.failed).length;
 export const peekQueue = readAll;
+
+export async function removeQueuedById(type, id) {
+  if (!QUEUE_TYPES[type]) throw new Error(`Unknown offline queue type: ${type}`);
+  if (typeof id !== "string" || !id) throw new TypeError("Queue payload ID is required.");
+  const matches = (await readAll()).filter((item) => item.type === type && item.payload?.id === id);
+  for (const item of matches) await remove(item.seq);
+  if (matches.length) await notify();
+  return matches.length;
+}
 
 export async function enqueue(type, payload) {
   if (!QUEUE_TYPES[type]) throw new Error(`Unknown offline queue type: ${type}`);

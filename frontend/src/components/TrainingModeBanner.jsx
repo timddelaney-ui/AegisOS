@@ -42,8 +42,8 @@ const TrainingModeBanner = () => {
     setBusy(true);
     try {
       const r = await axios.post(`${API}/ai/chat`, {
-        mode: "field_chat",
-        prompt: `${q}\n\n[Context: user is in CoilAegis Training Simulation share link, read-only.]`,
+        mode: "training",
+        message: `${q}\n\n[Context: user is in CoilAegis Training Simulation share link, read-only.]`,
       }, { withCredentials: true });
       const text = r.data?.answer || r.data?.response || "No reply.";
       setMessages((m) => [...m, { role: "assistant", text }]);

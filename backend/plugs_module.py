@@ -9,7 +9,15 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from phase1_modules import require_crew, role_of, wellbore_scope, wellbore_workspace, require_wellbore_write, personal_wellbore_workspace
+from phase1_modules import (
+    personal_wellbore_workspace,
+    require_crew,
+    require_shared_scope,
+    require_wellbore_write,
+    role_of,
+    wellbore_scope,
+    wellbore_workspace,
+)
 
 PlugType = Literal["frac_plug", "bridge_plug", "ball_seat", "packer", "other"]
 
@@ -77,6 +85,15 @@ def build_router(require_user, db) -> APIRouter:
     r = APIRouter()
 
     async def _survey(survey_id: str, user: dict) -> dict:
+        share = require_shared_scope(user, {"all", "wellbore"})
+        if share:
+            authorized_survey_id = share.get("survey_id") or (
+                share.get("target_id") if share.get("scope") == "wellbore" else None
+            )
+            if not authorized_survey_id:
+                raise HTTPException(403, "This shared link is not assigned to a wellbore.")
+            if survey_id != authorized_survey_id:
+                raise HTTPException(403, "This shared link is limited to its assigned wellbore.")
         s = await db.surveys.find_one({"survey_id": survey_id, **wellbore_scope(user)}, {"_id": 0, "stations": 1, "survey_id": 1, "team_id": 1})
         if not s:
             raise HTTPException(404, "Survey not found.")

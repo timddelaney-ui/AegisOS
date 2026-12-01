@@ -11,6 +11,7 @@ import { canView } from "../lib/roles";
 import ExcelHeader from "../components/ExcelHeader";
 import { requestHitlApproval } from "../lib/hitl";
 import { validateUploadFile, UPLOAD_ACCEPT } from "../lib/uploadValidation";
+import FileDropzone from "../components/FileDropzone";
 
 const CATEGORIES = [
   { id: "sop", label: "SOPs", Icon: Shield, tint: "bg-[#DBEAFE] text-[#0056B3]" },
@@ -71,14 +72,14 @@ const DocumentsPage = () => {
 
   const [preview, setPreview] = useState(null);
 
-  const onPick = (e) => {
-    const f = e.target.files?.[0];
+  const selectFile = (f) => {
     if (!f) return;
     const bad = validateUploadFile(f);
-    if (bad) { toast.error(bad); e.target.value = ""; setUpFile(null); return; }
+    if (bad) { toast.error(bad); if (fileRef.current) fileRef.current.value = ""; setUpFile(null); return; }
     if (!upName) setUpName(f.name.replace(/\.[^/.]+$/, ""));
     setUpFile(f);
   };
+  const onPick = (e) => selectFile(e.target.files?.[0]);
 
   const doUpload = async () => {
     if (!upFile) { toast.error("Pick a file first"); return; }
@@ -362,6 +363,7 @@ const DocumentsPage = () => {
               <button onClick={() => setUploadOpen(false)}><X className="w-4 h-4 text-[#595959]" /></button>
             </div>
             <div className="space-y-2.5">
+              <FileDropzone onFiles={(files) => selectFile(files[0])} className="rounded border border-dashed border-[#A3A3A3] p-2">
               <label className="block">
                 <span className="text-[11px] font-semibold text-[#333]">File (PDF or image, max 25 MB)</span>
                 <input
@@ -378,6 +380,7 @@ const DocumentsPage = () => {
                   </span>
                 )}
               </label>
+              </FileDropzone>
               <label className="block">
                 <span className="text-[11px] font-semibold text-[#333]">Document name</span>
                 <input

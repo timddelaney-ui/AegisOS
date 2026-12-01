@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { API, useAuth } from "../context/AuthContext";
-import { ArrowLeft, Users, Copy, Check, LogOut, Plus, Loader2, MessageSquare, Package, Beaker, Wrench, ListChecks, FileText } from "lucide-react";
+import { ArrowLeft, Users, Copy, Check, LogOut, Plus, Loader2, MessageSquare, Package, Beaker, Wrench, ListChecks, FileText, UserMinus } from "lucide-react";
 import CrewChat from "../components/CrewChat";
 import TeamItemsList from "../components/TeamItemsList";
 import RigChecklists from "../components/RigChecklists";
@@ -33,6 +33,7 @@ const TeamPage = () => {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [removingMemberId, setRemovingMemberId] = useState(null);
 
   const unread = unreadFor(rigId);
 
@@ -77,6 +78,23 @@ const TeamPage = () => {
     await checkAuth();
     setTeam(null);
   };
+
+  const removeMember = async (member) => {
+    if (!window.confirm(`Remove ${member.name || member.email} from this team?`)) return;
+    setError(null);
+    setRemovingMemberId(member.user_id);
+    try {
+      await axios.delete(`${API}/teams/${encodeURIComponent(member.user_id)}`, { withCredentials: true });
+      await load();
+    } catch (e) {
+      setError(e.response?.data?.detail || "Failed to remove team member");
+    } finally {
+      setRemovingMemberId(null);
+    }
+  };
+
+  const canManageMembers = team?.owner_id === user?.user_id
+    || ["field_manager", "ops_manager", "supervisor", "management", "admin"].includes(user?.role);
 
   const copyCode = () => {
     if (!team) return;
@@ -133,6 +151,18 @@ const TeamPage = () => {
                         <p className="text-sm font-medium text-[#262626] truncate">{m.name}{m.user_id === team.owner_id ? " (Owner)" : ""}</p>
                         <p className="text-[11px] text-[#595959] truncate">{m.email}</p>
                       </div>
+                      {canManageMembers && m.user_id !== team.owner_id && m.user_id !== user?.user_id && (
+                        <button
+                          type="button"
+                          aria-label={`Remove ${m.name || m.email} from team`}
+                          disabled={removingMemberId === m.user_id}
+                          onClick={() => removeMember(m)}
+                          className="inline-flex items-center gap-1 rounded border border-[#C00000] px-2 py-1 text-[11px] font-semibold text-[#A00000] hover:bg-[#FFF0F0] disabled:opacity-50"
+                        >
+                          {removingMemberId === m.user_id ? <Loader2 className="w-3 h-3 animate-spin" /> : <UserMinus className="w-3 h-3" />}
+                          Remove
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
