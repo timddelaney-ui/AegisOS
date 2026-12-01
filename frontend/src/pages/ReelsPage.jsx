@@ -9,6 +9,7 @@ import { defaultSmys } from "../lib/ctPhysics";
 import { Plus, Upload, Trash2, CheckCircle2, Lock } from "lucide-react";
 import ShareLinksButton from "../components/ShareLinksButton";
 import StringHistoryImport from "../components/StringHistoryImport";
+import FileDropzone from "../components/FileDropzone";
 
 // Client-side row identity so React doesn't bleed state between controlled
 // inputs when a middle interval is removed (index keys would shift state up).
@@ -109,7 +110,7 @@ export default function ReelsPage() {
 
   return (
     <div className="min-h-screen bg-[#F3F3F3]">
-      <Phase1PageHeader title="String & Reel Manager" subtitle="Tapered CT reel profiles — the active reel feeds every sheet, Von Mises egg, and fatigue heatmap." right={<ShareLinksButton scope="reels" compact />} />
+      <Phase1PageHeader title="String & Reel Manager" subtitle="Tapered CT reel profiles — the active reel feeds every sheet, Von Mises egg, and fatigue heatmap." right={<ShareLinksButton scope="reels" targetId={activeReel?.reel_id} reelId={activeReel?.reel_id} compact />} />
       <div className="max-w-6xl mx-auto p-3 space-y-3">
         {!canWrite && (
           <div className="bg-[#FFF3CD] border border-[#FFE69C] text-[#856404] text-[12px] rounded px-3 py-2 flex items-center gap-2">
@@ -158,11 +159,13 @@ export default function ReelsPage() {
             <div className="pt-2 border-t border-[#E5E5E5]">
               <h3 className="text-[11px] font-bold text-[#595959] uppercase mb-1 flex items-center gap-1"><Upload className="w-3 h-3" /> Upload CSV / JSON</h3>
               <p className="text-[10px] text-[#595959] mb-1">CSV columns: <code>start_md_ft, end_md_ft, od_in, wt_in, grade</code></p>
-              <div className="flex gap-2">
-                <input data-testid="upload-reel-name" placeholder="Reel name" value={uploadName} onChange={(e) => setUploadName(e.target.value)} className="border rounded px-2 py-1 text-xs flex-1" />
-                <input data-testid="upload-reel-file" type="file" accept=".csv,.json,.txt" onChange={(e) => setFile(e.target.files?.[0] || null)} className="text-xs" />
-                <button data-testid="upload-reel-submit" onClick={uploadFile} className="bg-[#0056B3] text-white px-2 py-1 text-xs font-bold rounded">Upload</button>
-              </div>
+              <FileDropzone onFiles={(files) => setFile(files[0])} className="rounded border border-dashed border-[#A3A3A3] p-2">
+                <div className="flex gap-2">
+                  <input data-testid="upload-reel-name" placeholder="Reel name" value={uploadName} onChange={(e) => setUploadName(e.target.value)} className="border rounded px-2 py-1 text-xs flex-1" />
+                  <input data-testid="upload-reel-file" type="file" accept=".csv,.json,.txt" onChange={(e) => setFile(e.target.files?.[0] || null)} className="text-xs" />
+                  <button data-testid="upload-reel-submit" onClick={uploadFile} className="bg-[#0056B3] text-white px-2 py-1 text-xs font-bold rounded">Upload</button>
+                </div>
+              </FileDropzone>
             </div>
           </div>
         )}

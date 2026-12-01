@@ -518,13 +518,18 @@ const CTDrillingCalculator = () => {
 
           {/* Formulas footer */}
           <div className="bg-white border border-[#D4D4D4] rounded-xl p-3 shadow-sm">
-            <p className="text-[11px] font-bold uppercase text-[#595959] mb-1 tracking-wide">Formulas used</p>
+            <p className="text-[11px] font-bold uppercase text-[#595959] mb-1 tracking-wide flex items-center justify-between gap-2">
+              Formulas used
+              <span data-testid="ctd-formula-unit-system" className="rounded border border-[#C44A08] px-1.5 py-0.5 text-[9px] text-[#8A3000]">
+                {unitSystem === "imp" ? "API units" : "SI units"}
+              </span>
+            </p>
             <ul className="space-y-0.5">
               {(result.formulas || []).map((f, i) => (
                 <li key={`${f.slice(0, 40)}-${i}`} className="text-[11px] text-[#333] font-mono">• {f}</li>
               ))}
             </ul>
-            <p className="text-[10px] text-[#777] mt-2 italic">Reference: {result.reference || "—"}</p>
+            <p className="text-[10px] text-[#595959] mt-2 italic">Reference ({unitSystem === "imp" ? "API" : "SI"} display): {result.reference || "—"}</p>
           </div>
 
           <p className="text-[10px] text-center text-[#595959] py-2">

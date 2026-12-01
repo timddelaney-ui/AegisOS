@@ -30,7 +30,7 @@ export default function ShareRedeemPage() {
             <Loader2 className="w-10 h-10 mx-auto mb-3 animate-spin text-amber-300" />
             <h1 className="text-lg font-bold">Opening read-only view</h1>
             {label && <p className="text-sm text-white/70 mt-1">{label}</p>}
-            <p className="text-[11px] text-white/50 mt-3">Redirecting to Live Ops…</p>
+            <p className="text-[11px] text-white/50 mt-3">Redirecting to the shared field mirror…</p>
           </>
         ) : (
           <>

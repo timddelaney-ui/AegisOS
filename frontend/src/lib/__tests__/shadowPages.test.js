@@ -7,7 +7,15 @@ global.IS_REACT_ACT_ENVIRONMENT = true;
 global.structuredClone = global.structuredClone || ((v) => JSON.parse(JSON.stringify(v)));
 jest.mock("axios", () => ({ __esModule: true, default: { post: jest.fn(), get: jest.fn(() => Promise.reject(new Error("offline"))) } }));
 jest.mock("../../context/AuthContext", () => ({ API: "/api" }));
-jest.mock("react-router-dom", () => ({ useNavigate: () => jest.fn() }));
+jest.mock("../../context/ActiveJobContext", () => ({
+  useActiveJobSelection: () => ({ rig: null, well: {} }),
+}));
+jest.mock("react-router-dom", () => ({
+  Link: ({ to, children, ...props }) => <a href={to} {...props}>{children}</a>,
+  useNavigate: () => jest.fn(),
+}));
+jest.mock("../../components/ShareLinksButton", () => () => null);
+jest.mock("../../pages/SharedCockpitPage", () => ({ SharedCockpitContent: () => <div /> }));
 // The UI Switch imports through a webpack-only "@/" alias.
 jest.mock("../../components/ui/switch", () => ({ Switch: ({ checked, onCheckedChange, ...p }) => <input type="checkbox" checked={checked} onChange={(e) => onCheckedChange(e.target.checked)} {...p} /> }));
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));

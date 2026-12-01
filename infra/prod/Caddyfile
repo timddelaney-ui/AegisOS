@@ -3,11 +3,11 @@
 	email {$ACME_EMAIL}
 }
 
-www.mycoiltubingpocketsupports.tech {
-	redir https://mycoiltubingpocketsupports.tech{uri} 308
+www.{$PUBLIC_DOMAIN} {
+	redir https://{$PUBLIC_DOMAIN}{uri} 308
 }
 
-mycoiltubingpocketsupports.tech {
+{$PUBLIC_DOMAIN} {
 	encode zstd gzip
 
 	header {
@@ -15,7 +15,7 @@ mycoiltubingpocketsupports.tech {
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' wss://mycoiltubingpocketsupports.tech https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' wss://{$PUBLIC_DOMAIN} https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com"
 		-Server
 	}
 

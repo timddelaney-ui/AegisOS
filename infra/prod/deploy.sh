@@ -23,16 +23,23 @@ set +a
 [[ "${HITL_ENFORCE_OUTBOUND:-}" == "true" ]] || die "HITL_ENFORCE_OUTBOUND must be true in $ENV_FILE"
 [[ "${APP_ENV:-}" == "production" ]] || die "APP_ENV must be production in $ENV_FILE"
 [[ "${BETA_TEST_MODE:-false}" != "true" ]] || die "BETA_TEST_MODE must not be enabled in production"
+[[ -n "${PUBLIC_DOMAIN:-}" ]] || die "PUBLIC_DOMAIN must be set in $ENV_FILE"
+[[ -n "${PUBLIC_APP_URL:-}" ]] || die "PUBLIC_APP_URL must be set in $ENV_FILE"
+[[ -n "${PUBLIC_API_URL:-}" ]] || die "PUBLIC_API_URL must be set in $ENV_FILE"
+[[ -n "${MQTT_DOMAIN:-}" ]] || die "MQTT_DOMAIN must be set in $ENV_FILE"
+[[ "$PUBLIC_DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]] || die "PUBLIC_DOMAIN is invalid"
+[[ "$MQTT_DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]] || die "MQTT_DOMAIN is invalid"
+[[ "$PUBLIC_APP_URL" == https://* && "$PUBLIC_API_URL" == https://* ]] || die "PUBLIC_APP_URL and PUBLIC_API_URL must use HTTPS"
 
 log "provisioning MQTT PKI"
-MQTT_DOMAIN="${MQTT_DOMAIN:-mqtt.mycoiltubingpocketsupports.tech}" "$HERE/provision_domain_certs.sh"
+MQTT_DOMAIN="$MQTT_DOMAIN" "$HERE/provision_domain_certs.sh"
 
 if [[ "${SKIP_FRONTEND_BUILD:-0}" != "1" ]]; then
   log "building frontend"
   command -v node >/dev/null || die "node is required to build the frontend (or set SKIP_FRONTEND_BUILD=1)"
   (
     cd "$ROOT/frontend"
-    export REACT_APP_BACKEND_URL="${PUBLIC_API_URL:-https://mycoiltubingpocketsupports.tech}"
+    export REACT_APP_BACKEND_URL="$PUBLIC_API_URL"
     if command -v yarn >/dev/null; then yarn install --frozen-lockfile && yarn build
     else npm install --legacy-peer-deps && npm run build; fi
   )
@@ -60,9 +67,8 @@ while :; do
 done
 
 log "verifying public endpoint"
-domain="${PUBLIC_DOMAIN:-mycoiltubingpocketsupports.tech}"
-until curl -fsS -o /dev/null --max-time 5 "https://$domain/api/"; do
-  (( SECONDS < deadline )) || die "https://$domain/api/ not reachable (check DNS and ports 80/443)"
+until curl -fsS -o /dev/null --max-time 5 "$PUBLIC_APP_URL/api/"; do
+  (( SECONDS < deadline )) || die "$PUBLIC_APP_URL/api/ not reachable (check DNS and ports 80/443)"
   sleep 5
 done
-log "deploy OK: https://$domain"
+log "deploy OK: $PUBLIC_APP_URL"

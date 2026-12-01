@@ -118,7 +118,7 @@ export default function VonMisesPage() {
           >
             {muted ? <VolumeX className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
           </button>
-          <ShareLinksButton scope="stress" compact />
+          <ShareLinksButton scope="stress" targetId={activeReel?.reel_id} reelId={activeReel?.reel_id} compact />
         </div>
       } />
       <div className="max-w-6xl mx-auto p-2 space-y-2">

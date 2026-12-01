@@ -16,10 +16,9 @@ test("search trims whitespace and cannot reveal role-hidden or tier-hidden tools
   expect(filterTools({ query: "wellbore", canAccess: () => false, hidesCompletely: () => false })).toHaveLength(1);
   expect(filterTools({ query: "nothing matches" })).toEqual([]);
 });
-test("hidden preferences cannot remove emergency access; legacy routes resolve", () => {
+test("hidden preferences cannot remove emergency access; supported legacy routes resolve", () => {
   expect(filterTools({ hidden: ["emergency", "wellbore"] }).map((tool) => tool.id)).toContain("emergency");
   expect(filterTools({ hidden: ["wellbore"] }).map((tool) => tool.id)).not.toContain("wellbore");
-  expect(toolForPath("/live-ops/classic")).toBe(getTool("live-ops"));
   expect(toolForPath("/erp-template/saved")).toBe(getTool("erp-template"));
   expect(getTool("team-hub").route).toBe("/team");
 });

@@ -8,7 +8,7 @@ const first = (t, keys) => {
   return null;
 };
 
-// Derives cockpit/classic signals from the shared operator telemetry feed (real DAQ or sim).
+// Derives operator cockpit signals from the shared telemetry feed (real DAQ or sim).
 export function useCockpitSignals() {
   const ctx = useOperatorTelemetry();
   const t = ctx.telemetry || {};

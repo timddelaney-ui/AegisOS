@@ -1015,7 +1015,7 @@ export default function LiveOpsPage() {
             className="flex items-center gap-1 px-3 py-1.5 rounded font-bold text-xs bg-white/5 border border-white/15 text-slate-300 hover:bg-white/10">
             <Mail className="w-3.5 h-3.5" />Send to office
           </button>
-          <ShareLinksButton />
+          <ShareLinksButton rigId={rigId} reelId={activeReel?.reel_id} />
           {canAnnotate && (
             <button
               data-testid="liveops-drop-note-btn"

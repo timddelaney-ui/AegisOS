@@ -99,6 +99,25 @@ def test_existing_shared_team_permissions_are_preserved(api):
     assert client.get(f"/surveys/{survey}", headers={"x-user": "bob"}).status_code == 404
 
 
+def test_guest_share_is_limited_to_its_assigned_wellbore(api):
+    client, users = api
+    shared_survey = upload(client, "manager")
+    other_survey = upload(client, "manager")
+    users["guest"] = {
+        "user_id": "guest", "email": "guest@example.test", "role": "guest", "team_id": "team_one",
+        "_share_context": {"scope": "wellbore", "survey_id": shared_survey},
+    }
+
+    assert [s["survey_id"] for s in client.get("/surveys", headers={"x-user": "guest"}).json()["surveys"]] == [shared_survey]
+    assert client.get(f"/surveys/{shared_survey}/plugs", headers={"x-user": "guest"}).status_code == 200
+    assert client.get(f"/surveys/{other_survey}/plugs", headers={"x-user": "guest"}).status_code == 403
+    assert client.get(f"/surveys/{other_survey}/correlation", headers={"x-user": "guest"}).status_code == 403
+
+    users["guest"]["_share_context"] = {"scope": "live-ops"}
+    assert client.get("/surveys", headers={"x-user": "guest"}).status_code == 403
+    assert client.get("/liveops/stream", headers={"x-user": "guest"}).status_code == 403
+
+
 def test_pdf_upload_is_rejected_and_personal_channel_names_are_isolated(api):
     client, _ = api
     response = client.post("/surveys/upload", data={"well_name": "Invalid file"},

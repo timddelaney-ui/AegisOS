@@ -1,6 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import { Gauge, Home, MonitorCog } from "lucide-react";
+import { Gauge, Home } from "lucide-react";
 import MainOperatorScreen from "../components/MainOperatorScreen";
 
 export default function OperatorPage() {
@@ -13,7 +13,7 @@ export default function OperatorPage() {
           <div className="w-8 h-8 rounded-lg bg-orange-600 flex items-center justify-center font-black text-white text-xs">A</div>
           <div>
             <span className="font-extrabold text-base text-slate-100 tracking-wide">Aegis OS</span>
-            <div className="text-[10px] text-slate-400 font-mono">mycoiltubingpocketsupports.tech</div>
+            <div className="text-[10px] text-slate-400 font-mono">{window.location.host}</div>
           </div>
         </div>
         <div className="flex flex-wrap bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-semibold">
@@ -22,9 +22,6 @@ export default function OperatorPage() {
           </button>
           <button onClick={() => nav("/hub")} title="Home Overview" className={`${tab} text-slate-400 hover:text-slate-200`} data-testid="nav-home-overview-btn">
             <Home className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Home Overview</span>
-          </button>
-          <button onClick={() => nav("/live-ops/classic")} title="Classic Console" className={`${tab} text-slate-400 hover:text-slate-200`} data-testid="nav-classic-console-btn">
-            <MonitorCog className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Classic Console</span>
           </button>
         </div>
       </header>

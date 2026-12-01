@@ -12,9 +12,10 @@ export function useJobPrefill() {
     const feed = readSnapshot();
     const depthFt = feed?.bitFt ?? null;
     const segment = job.activeReel ? intervalAt(job.activeReel, depthFt ?? 0) : null;
+    const station = feed?.survey && depthFt !== null ? stationAt(feed.survey.stations, depthFt) : null;
     return {
       depthFt, segment, telemetry: feed?.telemetry || null,
-      tvdFt: feed?.survey && depthFt !== null ? stationAt(feed.survey.stations, depthFt).tvd_ft : null,
+      tvdFt: station?.tvd_ft ?? null,
       source: feed?.sourceLabel || "no feed / job metadata only",
       sources: Object.fromEntries(["depth", "internalPress", "annulusPress", "skatePressure", "axial_force_lbf"].map((key) => [key, feed?.sourceFor?.(key) || "manual/default"])),
     };

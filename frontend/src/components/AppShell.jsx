@@ -22,12 +22,10 @@ const tabs = [
 
 const navLinks = [
   { to: "/cockpit", label: "Operator Cockpit", view: "cockpit" },
-  { to: "/classic", label: "Classic Mode", view: "classic" },
   { to: "/log", label: "Treatment Log / Notes", view: "treatment_log" },
   { to: "/wellbore", label: "3D Wellbore", view: "calculators" },
   { to: "/sop", label: "17 CT Calculators & SOPs", view: "sop" },
   { to: "/approvals", label: "Approvals & Docs", view: "parts" },
-  { to: "/audit", label: "Audit Ledger", view: "audit_ledger" },
 ];
 
 export default function AppShell() {
@@ -40,7 +38,7 @@ export default function AppShell() {
   const role = tierRole(user);
   const links = navLinks.filter((l) => canView(user, l.view));
   const section = pathname === "/app" || ["/stress", "/fatigue", "/ctd-calculator", "/wellbore"].includes(pathname)
-    ? "/calc" : pathname.startsWith("/live-ops") || ["/cockpit", "/classic"].includes(pathname) ? "/live" : pathname === "/treatment" ? "/log" : pathname;
+    ? "/calc" : pathname.startsWith("/live-ops") || pathname === "/cockpit" ? "/live" : pathname === "/treatment" ? "/log" : pathname;
   return (
     <div className="job-shell" data-testid="app-shell">
       <header className="job-shell-header">

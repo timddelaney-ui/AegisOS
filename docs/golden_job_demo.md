@@ -21,9 +21,9 @@ Five-act field demo: a horizontal CT well, KOP 7,000 ft, heel 7,900 ft, TD 16,40
 python backend/scripts/golden_job_replay.py --dry-run            # offline, instant, deterministic
 python backend/scripts/golden_job_replay.py --dry-run --json     # full act detail incl. handover payload
 python backend/scripts/golden_job_replay.py --speed 120          # paced (30 s sim ticks ÷ speed), in-process cloud stub
-python backend/scripts/golden_job_replay.py --mqtt-host mqtt.mycoiltubingpocketsupports.tech \
+python backend/scripts/golden_job_replay.py --mqtt-host <mqtt-host> \
   --mqtt-ca infra/prod/pki/ca.crt --mqtt-cert <rig>.crt --mqtt-key <rig>.key \
-  --api-url https://mycoiltubingpocketsupports.tech --cookie "session_token=..." [--hitl-approval-id <id>]
+  --api-url <https-api-url> --cookie "session_token=..." [--hitl-approval-id <id>]
 ```
 Without `--mqtt-host` no broker is needed. The handover is only POSTed when `--api-url` is set and `--dry-run` is not; without an approved `--hitl-approval-id` the HITL gate holds the send for a human.
 Test: `cd backend && pytest tests/test_golden_job_replay.py -n 0`.

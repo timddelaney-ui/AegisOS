@@ -4,17 +4,27 @@ import JobLogWorkbook from "../JobLogWorkbook";
 import { UnitProvider } from "../../context/UnitContext";
 import UnitSystemSwitcher from "../cockpit/UnitSystemSwitcher";
 import { fromImp } from "../../lib/units";
+import axios from "axios";
 
-jest.mock("axios", () => ({ post: jest.fn(() => Promise.reject({ response: { status: 404 } })), get: jest.fn(() => Promise.resolve({ data: {} })) }));
+jest.mock("axios", () => {
+  const mocked = {
+    post: jest.fn(() => Promise.reject({ response: { status: 404 } })),
+    get: jest.fn(() => Promise.resolve({ data: {} })),
+    delete: jest.fn(() => Promise.resolve({ data: {} })),
+  };
+  return { ...mocked, __esModule: true, default: mocked };
+});
 jest.mock("sonner", () => ({ toast: { info: jest.fn(), success: jest.fn(), error: jest.fn() } }));
 jest.mock("../../context/AuthContext", () => ({ API: "/api", useAuth: () => ({ user: { name: "Op" } }) }));
-jest.mock("../../utils/offlineQueue", () => ({ enqueue: jest.fn() }));
+jest.mock("../../utils/offlineQueue", () => ({ enqueue: jest.fn(), removeQueuedById: jest.fn() }));
+jest.mock("../../context/ActiveJobContext", () => ({ useActiveJobSelection: () => ({ jobId: "job-test" }) }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const signals = { depth: 1000, pInt: 500, pWh: 900, weight: -250, pump: 2, direction: "RIH", telemetry: {} };
 
 let root; let host;
 beforeEach(async () => {
+  Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
   localStorage.clear();
   host = document.createElement("div"); document.body.appendChild(host);
   root = createRoot(host);
@@ -62,11 +72,34 @@ test("metric workbook values convert back to imperial storage and survive unit s
   expect(Number(cell("Diff Press row 1").value)).toBeCloseTo(fromImp(-400, "pressure", "metric"));
   const w = cell("Weight row 1");
   await setValue(w, "-100.5");
-  const stored = JSON.parse(localStorage.getItem("aegis_joblog_rows_v1"))[0];
+  const stored = JSON.parse(localStorage.getItem("aegis_joblog_rows_v1:job-test"))[0];
   expect(Number(stored.weight)).toBeCloseTo(-225.93299, 3);
   await switchUnits("imperial");
   expect(Number(cell("Weight row 1").value)).toBeCloseTo(Number(stored.weight));
   await switchUnits("metric");
   expect(Number(cell("Weight row 1").value)).toBeCloseTo(-100.5);
   expect(host.querySelector("thead").textContent).toContain("Coil Press (MPa)");
+});
+
+test("removes a log entry from the active job", async () => {
+  await click("+ Add Row");
+  const remove = host.querySelector('[aria-label="Remove job-log entry 1"]');
+  window.confirm = jest.fn(() => true);
+  await act(async () => { remove.click(); });
+  expect(host.querySelector('[aria-label="Depth row 1"]')).toBeNull();
+  expect(JSON.parse(localStorage.getItem("aegis_joblog_rows_v1:job-test"))).toEqual([]);
+});
+
+test("keeps a rejected row unsynced instead of marking it saved", async () => {
+  Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+  axios.post.mockRejectedValueOnce({ response: { status: 400 } });
+  await click("+ Add Row");
+  const notes = cell("Activity / Notes row 1");
+  await act(async () => { notes.focus(); });
+  await setValue(notes, "test entry");
+  await act(async () => { notes.blur(); });
+  const saved = JSON.parse(localStorage.getItem("aegis_joblog_rows_v1:job-test"))[0];
+  expect(saved.notes).toBe("test entry");
+  expect(saved.synced).toBe(false);
+  expect(host.querySelector("tbody").textContent).toContain("rejected");
 });

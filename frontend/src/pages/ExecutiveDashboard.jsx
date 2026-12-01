@@ -8,6 +8,10 @@ import { getStateSync, setState, subscribeOutbox } from "../lib/fieldStore";
 import { useShadow } from "../lib/shadow/useShadow";
 import { STATUS, summarize } from "../lib/shadow/variance";
 import { damageColor } from "../lib/ctPhysics";
+import { Link } from "react-router-dom";
+import { useActiveJobSelection } from "../context/ActiveJobContext";
+import ShareLinksButton from "../components/ShareLinksButton";
+import { SharedCockpitContent } from "./SharedCockpitPage";
 
 function Tile({ icon: Icon, title, accent, children, testId, onClick }) {
   const Wrapper = onClick ? "button" : "div";
@@ -27,6 +31,7 @@ const Sub = ({ children }) => <p className="mt-1 text-xs text-slate-400">{childr
 
 export default function ExecutiveDashboard() {
   const navigate = useNavigate();
+  const activeJob = useActiveJobSelection();
   const { activeReel, currentDepth } = useActiveReel();
   const { log, enabled } = useShadow();
   const [fatigue, setFatigue] = useState(() => getStateSync("exec_fatigue", null));
@@ -55,6 +60,10 @@ export default function ExecutiveDashboard() {
       <header className="flex items-center gap-3 border-b border-[#22304A] px-4 py-3">
         <button type="button" className="cab-btn cab-btn-ghost" onClick={() => navigate("/hub")} aria-label="Back to hub"><ArrowLeft className="h-4 w-4" /></button>
         <div><h1 className="text-lg font-extrabold text-white">Executive Dashboard</h1><p className="text-xs text-slate-400">Well, string, operations and verification at a glance</p></div>
+        <div className="ml-auto flex items-center gap-2">
+          <Link to="/shared-cockpit" className="rounded border border-cyan-500 px-2 py-1 text-xs font-bold text-cyan-200">Open field mirror</Link>
+          <ShareLinksButton scope="all" targetId={reelId} rigId={activeJob.rig} reelId={reelId} surveyId={activeJob.well?.surveyId} compact />
+        </div>
       </header>
       <main className="mx-auto grid max-w-6xl gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <Tile icon={Activity} title="Active well state" accent="#38BDF8" testId="exec-well">
@@ -75,6 +84,9 @@ export default function ExecutiveDashboard() {
           <Sub>{enabled ? "Shadow mode ON" : "Shadow mode off"} · {sh.n} comparisons · {sh.alerts} over 2%</Sub>
         </Tile>
       </main>
+      <div className="mx-auto w-full max-w-7xl px-3 pb-4">
+        <SharedCockpitContent />
+      </div>
     </div>
   );
 }

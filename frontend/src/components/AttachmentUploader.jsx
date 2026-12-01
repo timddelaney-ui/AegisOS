@@ -5,6 +5,7 @@ import { API, useAuth } from "../context/AuthContext";
 import { useRig } from "../context/RigContext";
 import { requestHitlApproval } from "../lib/hitl";
 import { validateUploadFile } from "../lib/uploadValidation";
+import FileDropzone from "./FileDropzone";
 
 const ACCEPT_ATTR = ".jpg,.jpeg,.png,.webp,.heic,.heif,.pdf";
 
@@ -176,7 +177,7 @@ const AttachmentUploader = ({ context, contextRef, onUploaded, hideList = false,
   };
 
   return (
-    <div data-testid={`attachment-uploader-${context}`} className={compact ? "" : "space-y-2"}>
+    <FileDropzone data-testid={`attachment-uploader-${context}`} onFiles={(files) => upload(files[0])} className={compact ? "" : "space-y-2"}>
       <div className="flex items-center gap-2 flex-wrap">
         <button
           onClick={pick}
@@ -221,7 +222,7 @@ const AttachmentUploader = ({ context, contextRef, onUploaded, hideList = false,
           )}
         </div>
       )}
-    </div>
+    </FileDropzone>
   );
 };
 

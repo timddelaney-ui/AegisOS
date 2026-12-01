@@ -112,10 +112,10 @@ export const emergencyProtocols = [
     category: "Well Control",
     reference: "AER Directive 037 §8.2 · CAODC Well Servicing WCP",
     immediate: [
-      "Reverse injector motors in the falling direction.",
-      "Increase reel brake drag to maximum.",
-      "Once motion stops, close and lock pipe/slip rams.",
-      "Do NOT open rams until root cause is verified.",
+      "Call out the uncontrolled descent and follow the rig-specific well-control response.",
+      "This checklist is not a control command: do not engage the reel brake or reverse the injector solely because this message appears.",
+      "Operate the injector, reel brake, and well-control equipment only as directed by the approved site procedure and supervisor.",
+      "Do not resume operations until the supervisor confirms the response is complete.",
     ],
     operator: [
       "Supervisor calls a full stop-work and headcounts crew (OH&S Reg. §37 duty to warn).",

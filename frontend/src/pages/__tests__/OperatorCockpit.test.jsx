@@ -8,10 +8,17 @@ jest.mock("react-router-dom", () => ({
     <a href={to} className={typeof className === "function" ? className({ isActive: to === "/cockpit" }) : className} {...props}>{children}</a>
   ),
 }));
-jest.mock("axios", () => ({ post: jest.fn(() => Promise.reject({ response: { status: 500 } })), get: jest.fn(() => Promise.resolve({ data: {} })) }));
+jest.mock("axios", () => {
+  const mocked = {
+    post: jest.fn(() => Promise.reject({ response: { status: 500 } })),
+    get: jest.fn(() => Promise.resolve({ data: {} })),
+  };
+  return { ...mocked, __esModule: true, default: mocked };
+});
 jest.mock("sonner", () => ({ toast: { info: jest.fn(), success: jest.fn(), error: jest.fn() } }));
 jest.mock("../../context/AuthContext", () => ({ API: "/api", useAuth: () => ({ user: { name: "Op", role: "crew", team_id: "org1" } }) }));
 jest.mock("../../context/ActiveReelContext", () => ({ useActiveReel: () => ({ activeReel: null }) }));
+jest.mock("../../context/ActiveJobContext", () => ({ useActiveJobSelection: () => ({ jobId: "job-test" }) }));
 jest.mock("../../utils/offlineQueue", () => ({ enqueue: jest.fn() }));
 jest.mock("../../context/OperatorTelemetryContext", () => {
   const value = {
@@ -27,6 +34,7 @@ let mockInclination = 85;
 
 test.each([0, 85])("cockpit renders finite charts at %s degrees and flags encoder mismatch + compression", async (inclination) => {
   mockInclination = inclination;
+  Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
   const err = jest.spyOn(console, "error").mockImplementation(() => {});
   const host = document.createElement("div"); document.body.appendChild(host);
   const root = createRoot(host);

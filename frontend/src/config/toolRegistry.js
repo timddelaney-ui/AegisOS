@@ -14,7 +14,7 @@ function tool(id, title, route, category, icon, options = {}) {
   return { id, title, route, category, icon, phases: allPhases, roles: allRoles, badge: null, legacyHub: true, ...options };
 }
 export const TOOL_REGISTRY = [
-  tool("live-ops", "Live Ops", "/live", "operations", Zap, { feature: "live_ops", aliases: ["/live-ops", "/live-ops/classic"], phases: ["rig-up", "run"], badge: "LIVE", required: true }),
+  tool("live-ops", "Live Ops", "/live", "operations", Zap, { feature: "live_ops", aliases: ["/live-ops"], phases: ["rig-up", "run"], badge: "LIVE", required: true }),
   tool("workbook", "Workbook (17 Sheets)", "/app", "engineering", FileSpreadsheet, { feature: "workbooks", legacyHub: false }),
   tool("ctd-calculator", "CT Drilling Calculator", "/ctd-calculator", "engineering", Flame, { feature: "ct_drill_calc", phases: ["plan", "run"] }),
   tool("reels", "String & Reel Manager", "/reels", "engineering", Layers, { feature: "reels_mgmt", phases: ["plan", "rig-up", "handover"] }),
