@@ -1,6 +1,6 @@
 import {
   PRIMARY_NAV, TOOL_REGISTRY, breadcrumbsForPath, filterTools, getTool, searchRegistry, sectionForPath,
-  shellLinks, toolForPath, visiblePrimaryNav,
+  quickLinks, toolForPath, visiblePrimaryNav,
 } from "../toolRegistry";
 
 test("phase filtering keeps safety pinned and narrows operational tools", () => {
@@ -43,11 +43,14 @@ test("every screen maps to a primary section and a breadcrumb trail ending at it
   expect(breadcrumbsForPath("/job")).toEqual([{ label: "Job", current: true }]);
   expect(breadcrumbsForPath("/more").at(-1)).toMatchObject({ current: true });
 });
-test("search and shell links come from the registry and respect role", () => {
+test("search and quick links come from the registry and respect role and plan", () => {
   expect(searchRegistry({ query: "  " })).toEqual([]);
   expect(searchRegistry({ query: "wellbore" }).map((item) => item.route)).toContain("/wellbore");
   expect(searchRegistry({ query: "manager", user: { role: "crew" } }).map((item) => item.id)).not.toContain("manager");
-  expect(shellLinks({ role: "crew" }).map((link) => link.to)).toContain("/sop");
+  const crew = { user: { role: "crew" } };
+  expect(quickLinks(crew).map((link) => link.to)).toEqual(expect.arrayContaining(["/wellbore", "/tasks", "/timecards"]));
+  expect(quickLinks(crew).map((link) => link.to)).not.toContain("/crew-admin");
+  expect(quickLinks({ ...crew, canAccess: () => false, hidesCompletely: () => true })).toEqual([]);
   expect(TOOL_REGISTRY.filter((item) => item.group === "support").map((item) => item.id)).toEqual(["security", "training", "redeem", "feedback"]);
   expect(filterTools({ group: "support" }).every((item) => item.group === "support")).toBe(true);
 });

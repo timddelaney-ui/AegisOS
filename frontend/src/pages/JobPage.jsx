@@ -69,20 +69,26 @@ export default function JobPage() {
         <h2 className="job-muted">Next step</h2><p className="text-lg font-bold mt-1">{next?.title || (phaseIndex < 3 ? "Phase checklist complete" : "Handover checklist complete")}</p>
         <p className="job-muted mt-2">{items.filter((item) => item.done).length} / {items.length} complete. Verify against the approved job program.</p>
       </section>
-      <JobGauges />
-      <TodayStrip />
-      <section className="job-card">
-        <h2 className="font-bold">Phase checklist</h2>
-        {items.map((item) => <label key={item.id} className="job-checklist-item">
-          <input type="checkbox" checked={item.done} onChange={(e) => job.checkItem(job.phase, item.id, e.target.checked)} /><span>{item.title}</span>
-        </label>)}
-      </section>
-      <button className="job-primary" onClick={openNext}>{next ? `Continue: ${next.title}` : phaseIndex < 3 ? `Advance to ${JOB_PHASES[phaseIndex + 1].title}` : "Review handover"}</button>
-      <div className="grid grid-cols-2 gap-2">{shortcuts.map((tool) => <Link key={tool.id} to={tool.route} className="job-secondary">{tool.title}</Link>)}</div>
-      {isSupervisorOrHigher(user) && <section className="job-card"><h2 className="font-bold">Supervisor approvals</h2>
-        {filterTools({ user, ...tier }).filter((tool) => ["parts-orders", "timecards"].includes(tool.id)).map((tool) => <Link key={tool.id} className="job-secondary inline-flex items-center mr-2 mt-2" to={tool.route}>{tool.title}</Link>)}
-      </section>}
-      <JobDetails />
+      <div className="job-columns">
+        <div className="job-column">
+          <JobGauges />
+          <TodayStrip />
+          <JobDetails />
+        </div>
+        <div className="job-column">
+          <section className="job-card">
+            <h2 className="font-bold">Phase checklist</h2>
+            {items.map((item) => <label key={item.id} className="job-checklist-item">
+              <input type="checkbox" checked={item.done} onChange={(e) => job.checkItem(job.phase, item.id, e.target.checked)} /><span>{item.title}</span>
+            </label>)}
+          </section>
+          <button className="job-primary" onClick={openNext}>{next ? `Continue: ${next.title}` : phaseIndex < 3 ? `Advance to ${JOB_PHASES[phaseIndex + 1].title}` : "Review handover"}</button>
+          <div className="grid grid-cols-2 gap-2">{shortcuts.map((tool) => <Link key={tool.id} to={tool.route} className="job-secondary">{tool.title}</Link>)}</div>
+          {isSupervisorOrHigher(user) && <section className="job-card"><h2 className="font-bold">Supervisor approvals</h2>
+            {filterTools({ user, ...tier }).filter((tool) => ["parts-orders", "timecards"].includes(tool.id)).map((tool) => <Link key={tool.id} className="job-secondary inline-flex items-center mr-2 mt-2" to={tool.route}>{tool.title}</Link>)}
+          </section>}
+        </div>
+      </div>
       {isCrewOrHigher(user) && <HandoverModal key={job.jobId} open={handoverOpen} onClose={() => { setHandoverOpen(false); navigate("/job", { replace: true }); }} />}
     </div>
   );

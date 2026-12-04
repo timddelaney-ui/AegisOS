@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
 import { Phase1PageHeader } from "../components/Phase1Header";
+import ResponsiveTable from "../components/ResponsiveTable";
 import { useAuth, API } from "../context/AuthContext";
 import { isSupervisorOrHigher } from "../lib/roles";
 import { Plus, Check, X, Package } from "lucide-react";
@@ -81,34 +82,29 @@ export default function PartsOrdersPage() {
           </button>
         </div>
 
-        <div className="space-y-1.5">
-          {orders.length === 0 && <p className="text-sm text-[#595959] text-center py-8"><Package className="w-6 h-6 mx-auto mb-2 text-[#9CA3AF]" />No parts orders yet.</p>}
-          {orders.map((o) => (
-            <div key={o.po_id} data-testid={`po-row-${o.po_id}`} className="bg-white border border-[#D4D4D4] rounded-lg p-2">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase ${STATUS_COLOR[o.status]}`}>{STATUS_LABEL[o.status] || o.status}</span>
-                <p className="text-sm font-bold flex-1">{o.part_number ? `${o.part_number} · ` : ""}{o.description}</p>
-                <span className="text-xs tabular-nums font-bold">x{o.quantity}</span>
-              </div>
-              <p className="text-[11px] text-[#595959] mt-0.5">
-                By {o.created_by} · {o.created_at?.slice(0, 10)}
-                {o.needed_by && ` · needed ${o.needed_by.slice(0, 10)}`}
-              </p>
-              {canApprove && o.status === "pending_supervisor" && (
-                <div className="flex gap-2 mt-2">
-                  <button data-testid={`po-approve-${o.po_id}`} onClick={() => approve(o.po_id)} className="bg-[#FF6B1A] text-white text-xs font-bold px-2 py-1 rounded flex items-center gap-1"><Check className="w-3.5 h-3.5" />Approve</button>
-                  <button data-testid={`po-reject-${o.po_id}`} onClick={() => reject(o.po_id)} className="bg-[#C00000] text-white text-xs font-bold px-2 py-1 rounded flex items-center gap-1"><X className="w-3.5 h-3.5" />Reject</button>
-                </div>
-              )}
-              {canApprove && o.status === "approved" && (
-                <button data-testid={`po-ordered-${o.po_id}`} onClick={() => move(o.po_id, "ordered")} className="mt-2 bg-[#0056B3] text-white text-xs font-bold px-2 py-1 rounded">Mark Ordered</button>
-              )}
-              {canApprove && o.status === "ordered" && (
-                <button data-testid={`po-received-${o.po_id}`} onClick={() => move(o.po_id, "received")} className="mt-2 bg-[#065F46] text-white text-xs font-bold px-2 py-1 rounded">Mark Received</button>
-              )}
-            </div>
-          ))}
-        </div>
+        <ResponsiveTable
+          caption="Parts orders"
+          rows={orders}
+          rowKey={(o) => o.po_id}
+          rowProps={(o) => ({ "data-testid": `po-row-${o.po_id}` })}
+          empty={<span><Package className="w-6 h-6 mx-auto mb-2 text-[#9CA3AF]" aria-hidden="true" />No parts orders yet.</span>}
+          columns={[
+            { key: "status", header: "Status", render: (o) => <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase ${STATUS_COLOR[o.status]}`}>{STATUS_LABEL[o.status] || o.status}</span> },
+            { key: "part", header: "Part", render: (o) => <span className="font-bold">{o.part_number ? `${o.part_number} · ` : ""}{o.description}</span> },
+            { key: "qty", header: "Qty", className: "rt-num", render: (o) => <span className="tabular-nums font-bold">x{o.quantity}</span> },
+            { key: "by", header: "Requested", render: (o) => <span>By {o.created_by} · {o.created_at?.slice(0, 10)}{o.needed_by && ` · needed ${o.needed_by.slice(0, 10)}`}</span> },
+            { key: "act", header: "Actions", render: (o) => (
+              <span className="flex gap-2 flex-wrap justify-end">
+                {canApprove && o.status === "pending_supervisor" && (<>
+                  <button data-testid={`po-approve-${o.po_id}`} onClick={() => approve(o.po_id)} className="bg-[#C44A08] text-white text-xs font-bold px-2 py-1 rounded flex items-center gap-1"><Check className="w-3.5 h-3.5" aria-hidden="true" />Approve</button>
+                  <button data-testid={`po-reject-${o.po_id}`} onClick={() => reject(o.po_id)} className="bg-[#C00000] text-white text-xs font-bold px-2 py-1 rounded flex items-center gap-1"><X className="w-3.5 h-3.5" aria-hidden="true" />Reject</button>
+                </>)}
+                {canApprove && o.status === "approved" && <button data-testid={`po-ordered-${o.po_id}`} onClick={() => move(o.po_id, "ordered")} className="bg-[#0056B3] text-white text-xs font-bold px-2 py-1 rounded">Mark Ordered</button>}
+                {canApprove && o.status === "ordered" && <button data-testid={`po-received-${o.po_id}`} onClick={() => move(o.po_id, "received")} className="bg-[#065F46] text-white text-xs font-bold px-2 py-1 rounded">Mark Received</button>}
+              </span>
+            ) },
+          ]}
+        />
       </div>
     </div>
   );

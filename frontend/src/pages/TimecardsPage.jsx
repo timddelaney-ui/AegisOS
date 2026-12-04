@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
 import { Phase1PageHeader } from "../components/Phase1Header";
+import ResponsiveTable from "../components/ResponsiveTable";
 import { useAuth, API } from "../context/AuthContext";
 import { isSupervisorOrHigher, isManagement, planRole } from "../lib/roles";
 import { Plus, Trash2, Send, CheckCircle2, XCircle, Download, Layers } from "lucide-react";
@@ -287,25 +288,27 @@ export default function TimecardsPage() {
           </div>
         )}
 
-        <div className="space-y-1">
-          {lines.length === 0 && <p className="text-sm text-[#595959] text-center py-8">No timecard lines for this period.</p>}
-          {lines.map((ln) => (
-            <div key={ln.line_id} data-testid={`tc-row-${ln.line_id}`} className="bg-white border border-[#D4D4D4] rounded-lg p-1.5 flex items-center gap-1.5 text-xs flex-wrap">
-              <input type="checkbox" data-testid={`tc-sel-${ln.line_id}`} checked={!!selected[ln.line_id]} onChange={() => toggleSel(ln.line_id)} />
-              <span className={`text-[9px] font-bold px-1 py-0.5 rounded uppercase ${STATUS_COLOR[ln.status]}`}>{ln.status}</span>
-              <span className="font-bold tabular-nums w-20">{ln.work_date?.slice(0, 10)}</span>
-              <span className="w-24 truncate" title={ln.user_name}>{ln.user_name || ln.user_email}</span>
-              <span className="w-16 truncate" title={ln.job_number}>#{ln.job_number}</span>
-              <span className="w-28 truncate">{ln.pay_code_label}</span>
-              <span className="tabular-nums w-10 text-right">{Number(ln.hours).toFixed(2)}</span>
-              <span className="tabular-nums w-16 text-right font-bold">${Number(ln.line_total).toFixed(2)}</span>
-              <span className="flex-1 min-w-0 truncate text-[#595959]">{ln.description}</span>
-              {(ln.user_id === user?.user_id || canApproveSup) && !["approved_payroll"].includes(ln.status) && (
-                <button data-testid={`tc-del-${ln.line_id}`} onClick={() => del(ln.line_id)} className="text-[#C00000] p-0.5"><Trash2 className="w-3 h-3" /></button>
-              )}
-            </div>
-          ))}
-        </div>
+        <ResponsiveTable
+          caption="Timecard lines"
+          rows={lines}
+          rowKey={(ln) => ln.line_id}
+          rowProps={(ln) => ({ "data-testid": `tc-row-${ln.line_id}` })}
+          empty="No timecard lines for this period."
+          columns={[
+            { key: "sel", header: "Select line", hideHeader: true, render: (ln) => <input type="checkbox" aria-label={`Select ${ln.work_date?.slice(0, 10)} ${ln.user_name || ln.user_email}`} data-testid={`tc-sel-${ln.line_id}`} checked={!!selected[ln.line_id]} onChange={() => toggleSel(ln.line_id)} /> },
+            { key: "status", header: "Status", render: (ln) => <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase ${STATUS_COLOR[ln.status]}`}>{ln.status}</span> },
+            { key: "date", header: "Date", render: (ln) => <span className="font-bold tabular-nums">{ln.work_date?.slice(0, 10)}</span> },
+            { key: "crew", header: "Crew", render: (ln) => <span title={ln.user_name}>{ln.user_name || ln.user_email}</span> },
+            { key: "job", header: "Job", render: (ln) => <span title={ln.job_number}>#{ln.job_number}</span> },
+            { key: "pay", header: "Pay code", render: (ln) => ln.pay_code_label },
+            { key: "hours", header: "Hours", className: "rt-num", render: (ln) => <span className="tabular-nums">{Number(ln.hours).toFixed(2)}</span> },
+            { key: "total", header: "Total", className: "rt-num", render: (ln) => <span className="tabular-nums font-bold">${Number(ln.line_total).toFixed(2)}</span> },
+            { key: "desc", header: "Notes", render: (ln) => <span className="text-[#404040]">{ln.description}</span> },
+            { key: "act", header: "Delete line", hideHeader: true, render: (ln) => (ln.user_id === user?.user_id || canApproveSup) && !["approved_payroll"].includes(ln.status) && (
+              <button data-testid={`tc-del-${ln.line_id}`} onClick={() => del(ln.line_id)} aria-label={`Delete line ${ln.work_date?.slice(0, 10)}`} className="text-[#C00000] p-0.5"><Trash2 className="w-4 h-4" aria-hidden="true" /></button>
+            ) },
+          ]}
+        />
       </div>
     </div>
   );

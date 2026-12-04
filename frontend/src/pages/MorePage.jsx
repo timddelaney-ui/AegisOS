@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useTier } from "../context/TierContext";
 import { useActiveJob } from "../context/ActiveJobContext";
@@ -17,11 +17,22 @@ export default function MorePage() {
   const [selectedPhase, setSelectedPhase] = useState(null);
   const [query, setQuery] = useState("");
   const { aiOpen, onAction, closeAI } = useToolActions();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const openTool = location.state?.openTool;
+  // Search and the user menu can ask More to open an in-page tool (e.g. Training) without a dedicated route.
+  useEffect(() => {
+    if (!openTool) return;
+    onAction(openTool);
+    navigate(location.pathname, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openTool]);
   const prefs = useCachedApi("/me/prefs");
   const chosenPhase = selectedPhase || phase;
   const SafetyIcon = getTool("emergency").icon;
   const tiles = prefs.data?.hub_tiles || [];
-  const tools = filterTools({ query, phase: chosenPhase, user, ...tier,
+  const supportTools = filterTools({ query, group: "support", user, ...tier });
+  const tools = filterTools({ query, phase: chosenPhase, group: "main", user, ...tier,
     hidden: tiles.filter((tile) => tile.visible === false).map((tile) => tile.id) })
     .filter((tool) => !tool.pinned)
     .sort((a, b) => (tiles.find((tile) => tile.id === a.id)?.order ?? 999) - (tiles.find((tile) => tile.id === b.id)?.order ?? 999));
@@ -34,10 +45,14 @@ export default function MorePage() {
         {[{ id: "all", title: "All" }, ...JOB_PHASES].map((item) => <button key={item.id} className="job-secondary" aria-pressed={chosenPhase === item.id} onClick={() => setSelectedPhase(item.id)}>{item.title}</button>)}
       </div>
       <p className="job-muted">{tools.length} tools / {prefs.status === "cached" ? "Cached preferences" : "Your role and plan"}</p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div className="job-grid-cards">
         {tools.map((tool) => <ToolCard key={tool.id} tool={tool} onAction={onAction} />)}
       </div>
       {!tools.length && <p role="status">No tools match. Clear your search or select All phases.</p>}
+      {supportTools.length > 0 && <section aria-labelledby="more-support-heading" className="job-column">
+        <h2 id="more-support-heading" className="font-bold">Settings & support</h2>
+        <div className="job-grid-cards">{supportTools.map((tool) => <ToolCard key={tool.id} tool={tool} onAction={onAction} />)}</div>
+      </section>}
       <Link to="/job" className="job-primary">Continue active job</Link>
       <AIPanel open={aiOpen} onClose={closeAI} mode="training" />
     </div>

@@ -18,7 +18,7 @@ export default function CalcPage() {
         <h2 className="font-bold">{job.well.name || "Active job"} / Run {job.runNumber}</h2>
         <p className="job-muted mt-2">Reel: {job.activeReel?.name || "not selected"}. Tools inherit this job and capture available inputs when opened. Review simulated or held values before use.</p>
       </section>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{tools.map((tool) => <ToolCard key={tool.id} tool={tool} />)}</div>
+      <div className="job-grid-cards">{tools.map((tool) => <ToolCard key={tool.id} tool={tool} />)}</div>
       <Link to={getTool("workbook").route} className="job-primary">Open Workbook</Link>
       <p className="job-muted">Calculations and SI/IMP conversions are unchanged. Saved inputs and explicit entries take precedence over job prefills.</p>
     </div>

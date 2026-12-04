@@ -1,4 +1,6 @@
 /** @type {import('tailwindcss').Config} */
+const breakpoints = require("./src/config/breakpoints.json");
+
 module.exports = {
     // `overline` is a Tailwind utility; without this an app's own eyebrow-label class draws a line above the text.
     blocklist: ["overline"],
@@ -9,6 +11,10 @@ module.exports = {
   ],
   theme: {
     extend: {
+      screens: {
+        sm: `${breakpoints.tablet}px`,
+        lg: `${breakpoints.desktop}px`,
+      },
       borderRadius: {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
