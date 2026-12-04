@@ -109,7 +109,7 @@ export default function CertificationsPage() {
                   </p>
                 </div>
                 {(c.user_id === user?.user_id || canEditOthers) && (
-                  <button data-testid={`cert-delete-${c.cert_id}`} onClick={() => deleteCert(c.cert_id)} className="text-[#C00000] p-1 hover:bg-[#F8D7DA] rounded"><Trash2 className="w-3.5 h-3.5" /></button>
+                  <button data-testid={`cert-delete-${c.cert_id}`} aria-label="Delete certification" onClick={() => deleteCert(c.cert_id)} className="text-[#C00000] p-1 hover:bg-[#F8D7DA] rounded"><Trash2 className="w-3.5 h-3.5" /></button>
                 )}
               </div>
             );

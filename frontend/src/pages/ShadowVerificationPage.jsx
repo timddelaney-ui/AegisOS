@@ -68,7 +68,7 @@ export default function ShadowVerificationPage() {
   return (
     <div className="aegis-cabin" data-testid="shadow-page">
       <header className="sticky top-0 z-30 flex flex-wrap items-center gap-3 border-b border-[#22304A] bg-[#0B1220]/95 px-4 py-3">
-        <button type="button" className="cab-btn cab-btn-ghost" onClick={() => navigate("/hub")} aria-label="Back to hub"><ArrowLeft className="h-4 w-4" /></button>
+        <button type="button" className="cab-btn cab-btn-ghost" onClick={() => navigate("/job")} aria-label="Back to Job"><ArrowLeft className="h-4 w-4" /></button>
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-lg font-extrabold text-white">Shadow Mode Verification</h1>
           <p className="text-xs text-slate-400">Aegis vs legacy DAQ &amp; manual logs — variance tracking</p>
@@ -125,7 +125,7 @@ export default function ShadowVerificationPage() {
             <button type="button" className="cab-btn cab-btn-ghost" disabled={!log.length}
               onClick={() => { if (window.confirm("Clear the entire variance log?")) clearLog(); }} aria-label="Clear log"><Trash2 className="h-4 w-4" /></button>
           </div>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Variance log table">
             <table className="w-full min-w-[640px] text-left text-xs">
               <thead className="bg-[#0B1220] text-slate-400"><tr>{["Time", "Metric", "Aegis", "Reference", "Delta", ""].map((h) => <th key={h} className="px-3 py-2 font-bold uppercase tracking-wide">{h}</th>)}</tr></thead>
               <tbody>

@@ -220,7 +220,7 @@ export default function WellborePage() {
             <div className="flex flex-wrap gap-3">
               <input aria-label="Well name" data-testid="survey-name" value={wellName} onChange={(event) => setWellName(event.target.value)} placeholder="Well name" className="min-w-0 w-full sm:flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
               <input aria-label="Survey CSV file" ref={fileInput} data-testid="survey-file" type="file" accept=".csv,.txt" onChange={(event) => setFile(event.target.files?.[0] || null)} className="max-w-full text-xs" />
-              <button data-testid="survey-upload" onClick={upload} disabled={uploading} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-bold disabled:opacity-50">{uploading ? "Saving..." : "Save survey"}</button>
+              <button data-testid="survey-upload" onClick={upload} disabled={uploading} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{uploading ? "Saving..." : "Save survey"}</button>
             </div>
           </FileDropzone>
         </details>}

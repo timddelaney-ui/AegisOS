@@ -59,7 +59,7 @@ export default function ExecutiveDashboard() {
   return (
     <div className="aegis-cabin" data-testid="exec-dashboard">
       <header className="flex items-center gap-3 border-b border-[#22304A] px-4 py-3">
-        <button type="button" className="cab-btn cab-btn-ghost" onClick={() => navigate("/hub")} aria-label="Back to hub"><ArrowLeft className="h-4 w-4" /></button>
+        <button type="button" className="cab-btn cab-btn-ghost" onClick={() => navigate("/job")} aria-label="Back to Job"><ArrowLeft className="h-4 w-4" /></button>
         <div><h1 className="text-lg font-extrabold text-white">Executive Dashboard</h1><p className="text-xs text-slate-400">Well, string, operations and verification at a glance</p></div>
         <div className="ml-auto flex items-center gap-2">
           <Link to="/shared-cockpit" className="rounded border border-cyan-500 px-2 py-1 text-xs font-bold text-cyan-200">Open field mirror</Link>

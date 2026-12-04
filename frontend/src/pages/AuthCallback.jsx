@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { useAuth, API, setSessionToken } from "../context/AuthContext";
 import { FileSpreadsheet, Loader2 } from "lucide-react";
+import { takeReturnTo } from "../lib/returnTo";
 
 const AuthCallback = () => {
   const location = useLocation();
@@ -19,7 +20,7 @@ const AuthCallback = () => {
     const googleCode = hash.match(/auth_code=([^&]+)/);
     const match = googleCode || hash.match(/session_id=([^&]+)/);
     if (!match) {
-      navigate("/login");
+      navigate("/login", { replace: true });
       return;
     }
 
@@ -32,7 +33,7 @@ const AuthCallback = () => {
         if (sessionToken) setSessionToken(sessionToken);
         setUser(profile);
         window.history.replaceState(null, "", window.location.pathname);
-        navigate("/hub", { replace: true, state: { user: profile } });
+        navigate(takeReturnTo("/job"), { replace: true, state: { user: profile } });
       } catch (e) {
         console.error("Authentication callback failed:", e?.response?.status || e?.message || e);
         setError("Sign-in failed. Please try again.");
@@ -48,9 +49,9 @@ const AuthCallback = () => {
         {error ? (
           <>
             <p role="alert" className="text-sm text-[#C00000] font-medium">{error}</p>
-            <p className="text-sm text-[#444]">Your sign-in could not be verified. Check the backend deployment and Google sign-in configuration, then try again.</p>
-            <button type="button" className="text-sm font-semibold text-[#C44A08] underline" onClick={() => navigate("/login")}>
-              Return to sign in
+            <p className="text-sm text-[#444]">Your sign-in could not be verified. This is usually temporary, so please try again.</p>
+            <button type="button" className="min-h-11 px-4 rounded bg-[#B94106] text-white text-sm font-semibold" onClick={() => navigate("/login", { replace: true })}>
+              Try signing in again
             </button>
           </>
         ) : (

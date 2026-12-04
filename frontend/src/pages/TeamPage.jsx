@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+
 import axios from "axios";
 import { API, useAuth } from "../context/AuthContext";
 import { ArrowLeft, Users, Copy, Check, LogOut, Plus, Loader2, MessageSquare, Package, Beaker, Wrench, ListChecks, FileText, UserMinus } from "lucide-react";
@@ -9,6 +9,7 @@ import RigChecklists from "../components/RigChecklists";
 import RigSelector from "../components/RigSelector";
 import HandoverModal from "../components/HandoverModal";
 import { useRig, rigLabel } from "../context/RigContext";
+import { useGoBack } from "../lib/useGoBack";
 
 const HUB_TABS = [
   { id: "chat",        label: "Crew Chat",   Icon: MessageSquare, badge: "chat",      color: "#C44A08", sub: "Team messages, Skipper AI, safety alerts" },
@@ -20,7 +21,7 @@ const HUB_TABS = [
 ];
 
 const TeamPage = () => {
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   const { user, checkAuth } = useAuth();
   const { rigId, unreadFor, markSeen } = useRig();
   const [team, setTeam] = useState(null);
@@ -106,7 +107,7 @@ const TeamPage = () => {
   return (
     <div className="min-h-screen bg-[#F3F3F3] flex flex-col">
       <header className="bg-[#FF6B1A] text-white h-12 flex items-center px-3 shadow-md flex-shrink-0">
-        <button onClick={() => navigate("/app")} className="flex items-center gap-1.5 text-sm font-semibold">
+        <button onClick={goBack} className="flex items-center gap-1.5 text-sm font-semibold min-h-11">
           <ArrowLeft className="w-4 h-4" /> Back
         </button>
         <h1 className="text-sm font-semibold ml-4">Crew / Team</h1>

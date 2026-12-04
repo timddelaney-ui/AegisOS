@@ -92,7 +92,7 @@ export default function TasksPage() {
                 <p className="text-[10px] text-[#595959]">Assigned: {memberName(t.assignee_user_id)}</p>
               </div>
               {isSupervisorOrHigher(user) && (
-                <button data-testid={`task-delete-${t.task_id}`} onClick={() => del(t.task_id)} className="text-[#C00000] p-1 hover:bg-[#F8D7DA] rounded"><Trash2 className="w-3.5 h-3.5" /></button>
+                <button data-testid={`task-delete-${t.task_id}`} aria-label="Delete task" onClick={() => del(t.task_id)} className="text-[#C00000] p-1 hover:bg-[#F8D7DA] rounded"><Trash2 className="w-3.5 h-3.5" /></button>
               )}
             </div>
           ))}

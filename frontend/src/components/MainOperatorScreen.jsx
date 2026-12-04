@@ -216,7 +216,7 @@ export default function MainOperatorScreen() {
           </div>
           <input type="range" min={Math.round(u.val(minFt, "depth"))} max={Math.round(u.val(maxFt, "depth"))} step={1}
             value={u.val(telemetry.depth, "depth")} onChange={(e) => setDepthFromSlider(parseFloat(e.target.value))}
-            className="flex-1 min-w-[160px] accent-orange-500 h-1.5 cursor-pointer" data-testid="sim-depth-slider" />
+            aria-label="Simulated depth" className="flex-1 min-w-[160px] accent-orange-500 h-1.5 cursor-pointer" data-testid="sim-depth-slider" />
           <button onClick={() => setTelemetry((p) => ({ ...p, depth: minFt }))} className="p-1 text-slate-400 hover:text-white transition-colors" title="Reset simulation depth" data-testid="sim-reset-btn">
             <RotateCcw className="w-3.5 h-3.5" />
           </button>

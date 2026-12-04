@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, X, ShieldCheck } from "lucide-react";
 import { useLocation } from "react-router-dom";
+import { useModalSlot } from "../lib/modalQueue";
 
 const STORAGE_KEY = "ctp_disclaimer_ack_v1";
 
@@ -54,6 +55,7 @@ export const AdvisoryStrip = () => (
 
 export const AdvisoryModal = () => {
   const [open, setOpen] = useState(false);
+  const show = useModalSlot("advisory", 0, open);
 
   useEffect(() => {
     try {
@@ -71,7 +73,7 @@ export const AdvisoryModal = () => {
     setOpen(false);
   };
 
-  if (!open) return null;
+  if (!show) return null;
 
   return (
     <div

@@ -5,6 +5,7 @@ import {
   Sparkles, Share2, Flame, Clock, Zap, StickyNote, Radio, GraduationCap,
 } from "lucide-react";
 import CoilAegisLogo from "./CoilAegisLogo";
+import { useModalSlot } from "../lib/modalQueue";
 
 const STORAGE_KEY = "coilaegis_tour_seen_v1";
 
@@ -25,11 +26,11 @@ const SLIDES = [
     Icon: ShieldCheck,
   },
   {
-    title: "The Hub — your doghouse home screen",
+    title: "Job — your home screen",
     tagline: "Every tool, pinned to one tappable grid.",
     body: (
       <>
-        <p className="text-white/70">Tap a tile to open the tool. Hit <strong className="text-white">Customize</strong> on the Hub to toggle tiles on/off and reorder them to match your shift.</p>
+        <p className="text-white/70">Tap a tile to open the tool. Open <strong className="text-white">More → All tools</strong> and tap <strong className="text-white">Customize</strong> to toggle tiles on/off and reorder them to match your shift.</p>
         <ul className="mt-3 space-y-1.5 text-white/70 text-sm list-disc pl-4 marker:text-[#FF6B1A]">
           <li><strong className="text-white">Live Ops</strong> — real-time pressure, weight, VM, fatigue</li>
           <li><strong className="text-white">Reels, Stress, Fatigue, Wellbore</strong> — engineering workbench</li>
@@ -105,7 +106,7 @@ const SLIDES = [
     tagline: "Gemini, grounded in cited standards.",
     body: (
       <>
-        <p className="text-white/70">Open the AI from the Hub. Six modes:</p>
+        <p className="text-white/70">Open the AI from the <strong className="text-white">More</strong> tab. Six modes:</p>
         <ul className="mt-2 space-y-1 text-white/70 text-sm list-disc pl-4 marker:text-[#FF6B1A]">
           <li><strong className="text-white">Field Chat</strong> — ask anything, cites the source</li>
           <li><strong className="text-white">Troubleshoot</strong> — surface symptom → root cause walkthrough</li>
@@ -124,7 +125,7 @@ const SLIDES = [
     tagline: "7-day guest link — no Google sign-in needed.",
     body: (
       <>
-        <p className="text-white/70">On the Live Ops page, click <strong className="text-white">Client link</strong> to generate a 7-day read-only URL. Paste it in email or SMS — your client sees pressure, weight, VM, and fatigue in real time.</p>
+        <p className="text-white/70">Tap <strong className="text-white">Create link</strong> on the Job screen to generate a read-only URL (7 days by default). Use Copy or Share to send it by email or SMS — your client sees pressure, weight, VM, and fatigue in real time.</p>
         <p className="text-white/70 mt-3">Guest users <strong className="text-white">cannot</strong> see HR/pay/schedule/admin data. You stay in control — revoke the link any time.</p>
       </>
     ),
@@ -135,11 +136,11 @@ const SLIDES = [
     tagline: "Open the ? button in the header to replay this tour.",
     body: (
       <>
-        <p className="text-white/70">That's the 60-second tour. Everything else is tappable from the Hub.</p>
+        <p className="text-white/70">That's the 60-second tour. Everything else is one tap away from the Job and More tabs.</p>
         <div className="mt-4 grid grid-cols-2 gap-2">
           <div className="bg-[#FF6B1A]/10 border border-[#FF6B1A]/30 rounded-lg p-3 text-xs">
             <p className="font-bold text-[#FF6B1A]">PRO TIP</p>
-            <p className="text-white/70 mt-1">Hit <strong>Customize</strong> on the Hub to put your 4 most-used tools on top.</p>
+            <p className="text-white/70 mt-1">Hit <strong>Customize</strong> under More → All tools to put your 4 most-used tools on top.</p>
           </div>
           <div className="bg-[#FF6B1A]/10 border border-[#FF6B1A]/30 rounded-lg p-3 text-xs">
             <p className="font-bold text-[#FF6B1A]">BRING YOUR CREW</p>
@@ -171,10 +172,11 @@ export const useWelcomeTour = () => {
 export const WelcomeTour = ({ open, onClose }) => {
   const [idx, setIdx] = useState(0);
   const navigate = useNavigate();
+  const show = useModalSlot("welcome-tour", 3, open);
 
   useEffect(() => { if (open) setIdx(0); }, [open]);
 
-  if (!open) return null;
+  if (!show) return null;
 
   const slide = SLIDES[idx];
   const isLast = idx === SLIDES.length - 1;

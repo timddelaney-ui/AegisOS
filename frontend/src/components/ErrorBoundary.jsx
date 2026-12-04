@@ -40,10 +40,10 @@ export default class ErrorBoundary extends React.Component {
     if (retries < 1) return null; // silent first retry
     if (this.props.fallback) return this.props.fallback(error, this.reset);
     return (
-      <div role="alert" data-testid="error-boundary-fallback" className="m-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-slate-900">
+      <div role="alert" data-testid="error-boundary-fallback" className="m-4 rounded-lg border border-amber-600 bg-amber-50 p-4 text-sm text-slate-900">
         <p className="font-bold">This panel hit a problem and was isolated.</p>
-        <p className="mt-1 text-slate-600">Your saved field data is unaffected.</p>
-        <button type="button" onClick={this.reset} data-testid="error-boundary-reload" className="mt-3 rounded-md bg-[#FF6B1A] px-3 py-1.5 font-semibold text-white">
+        <p className="mt-1 text-slate-700">Your saved field data is unaffected.</p>
+        <button type="button" onClick={this.reset} data-testid="error-boundary-reload" className="mt-3 rounded-md bg-[#B94106] px-3 py-1.5 font-semibold text-white">
           Reload Panel
         </button>
       </div>

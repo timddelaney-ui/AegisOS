@@ -28,9 +28,22 @@ test("keeps a failed sign-in exchange visible instead of immediately redirecting
   await act(async () => root.render(<AuthCallback />));
 
   expect(host.querySelector('[role="alert"]').textContent).toContain("Sign-in failed");
-  expect(host.textContent).toContain("Check the backend deployment and Google sign-in configuration");
+  expect(host.textContent).toContain("Your sign-in could not be verified");
   expect(mockNavigate).not.toHaveBeenCalled();
 
   await act(async () => root.unmount());
   errorSpy.mockRestore();
+});
+
+test("after sign-in, returns the user to the page they were trying to open", async () => {
+  mockNavigate.mockClear();
+  sessionStorage.setItem("aegis_return_to", "/timecards");
+  axios.post.mockResolvedValueOnce({ data: { user_id: "u1", session_token: "t" } });
+  const host = document.createElement("div");
+  const root = createRoot(host);
+
+  await act(async () => root.render(<AuthCallback />));
+
+  expect(mockNavigate).toHaveBeenCalledWith("/timecards", expect.objectContaining({ replace: true }));
+  await act(async () => root.unmount());
 });

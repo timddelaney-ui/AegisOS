@@ -59,7 +59,7 @@ const AppHeader = () => {
       >
         <button
           data-testid="brand-home"
-          onClick={() => navigate("/hub")}
+          onClick={() => navigate("/job")}
           title="Home"
           className="flex items-center gap-2 min-w-0 hover:opacity-90 transition-opacity"
         >
@@ -132,8 +132,8 @@ const AppHeader = () => {
               </div>
             )}
             <nav className="p-2">
-              <button onClick={() => { setMenuOpen(false); navigate("/hub"); }} className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-white/5 rounded text-sm font-medium">
-                <Home className="w-4 h-4 text-[#FF6B1A]" /> Hub
+              <button onClick={() => { setMenuOpen(false); navigate("/job"); }} className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-white/5 rounded text-sm font-medium">
+                <Home className="w-4 h-4 text-[#FF6B1A]" /> Job
               </button>
               <button onClick={() => { setMenuOpen(false); navigate("/jobs"); }} className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-white/5 rounded text-sm font-medium">
                 <FolderOpen className="w-4 h-4 text-[#FF6B1A]" /> Saved Jobs

@@ -4,9 +4,11 @@ import axios from "axios";
 import { API } from "../context/AuthContext";
 import { ArrowLeft, Trash2, Users, User, Loader2, FileSpreadsheet } from "lucide-react";
 import { workbookData } from "../mock/workbookData";
+import { useGoBack } from "../lib/useGoBack";
 
 const JobsPage = ({ onLoadJob }) => {
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -36,7 +38,7 @@ const JobsPage = ({ onLoadJob }) => {
   return (
     <div className="min-h-screen bg-[#F3F3F3] flex flex-col">
       <header className="bg-[#FF6B1A] text-white h-12 flex items-center px-3 shadow-md flex-shrink-0">
-        <button onClick={() => navigate("/app")} className="flex items-center gap-1.5 text-sm font-semibold">
+        <button onClick={goBack} className="flex items-center gap-1.5 text-sm font-semibold min-h-11">
           <ArrowLeft className="w-4 h-4" /> Back
         </button>
         <h1 className="text-sm font-semibold ml-4">Saved Field Jobs</h1>

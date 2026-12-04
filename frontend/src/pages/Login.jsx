@@ -1,16 +1,18 @@
 import React, { useState } from "react";
 import { ShieldCheck, Cloud, Users, Sparkles, AlertOctagon, Calculator, BookOpen, Activity } from "lucide-react";
 import CoilAegisLogo from "../components/CoilAegisLogo";
+import { Link } from "react-router-dom";
 import { API } from "../context/AuthContext";
+import { FREE_TESTING } from "../lib/tiers";
 
 const Login = () => {
   const [loginError, setLoginError] = useState(null);
   const [signingIn, setSigningIn] = useState(false);
   const authError = new URLSearchParams(window.location.search || "").get("auth_error");
   const callbackError = {
-    state: "Google sign-in could not validate the OAuth security state. Check that the Render API URL and Google authorized redirect URI match, then retry.",
-    token: "Google rejected the sign-in token exchange. Check the Google OAuth client credentials and authorized redirect URI configured for the backend.",
-    email: "Google did not return a verified email address for this account.",
+    state: "Sign-in could not be verified because the security check expired. Please try signing in again.",
+    token: "Google could not confirm your sign-in. Please try again, and contact your administrator if it keeps failing.",
+    email: "Google did not return a verified email address for this account. Use an account with a verified email.",
   }[authError] || null;
 
   const handleGoogleLogin = async () => {
@@ -23,13 +25,13 @@ const Login = () => {
       }
       const cfg = await response.json();
       if (cfg.provider !== "google") {
-        throw new Error("Google sign-in is not configured on the server. Check GOOGLE_CLIENT_ID in Render.");
+        throw new Error("Google sign-in is not configured on this server yet. Please contact your administrator.");
       }
       window.location.href = `${API}/auth/google/login`;
     } catch (e) {
       console.error("Google sign-in could not start:", e);
       setLoginError(e instanceof TypeError
-        ? "Cannot reach the sign-in service. Check your connection and the backend URL configured in Vercel."
+        ? "Cannot reach the sign-in service. Check your connection and try again."
         : e.message || "The sign-in service returned an invalid response. Please try again.");
       setSigningIn(false);
     }
@@ -103,8 +105,8 @@ const Login = () => {
                 <CoilAegisLogo size={32} variant="icon" />
                 <h2 className="text-xl font-extrabold tracking-tight">Welcome to CoilAegis</h2>
               </div>
-              <p className="text-sm text-white/60 mb-6">
-                Sign in to open your rig, pull live telemetry, and sync jobs across the crew.
+              <p className="text-sm text-white/70 mb-6">
+                New or returning, one tap with Google gets you in. Your account is created automatically{FREE_TESTING ? " and no payment details are needed" : ""}.
               </p>
 
               <button
@@ -119,7 +121,7 @@ const Login = () => {
                   <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
                   <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
                 </svg>
-                <span>{signingIn ? "Connecting to Google..." : "Sign in with Google"}</span>
+                <span>{signingIn ? "Connecting to Google..." : "Continue with Google"}</span>
               </button>
 
               {(loginError || callbackError) && (
@@ -128,6 +130,10 @@ const Login = () => {
                 </p>
               )}
 
+              <p className="mt-3 text-xs text-white/60">
+                By continuing you agree to the <Link to="/terms" className="underline text-white">terms of use</Link>. Want the details first? See <Link to="/pricing" className="underline text-white">plans and pricing</Link>.
+              </p>
+
               <div className="mt-6 grid grid-cols-1 gap-3 text-[12px] text-white/70">
                 <div className="flex items-center gap-2"><Cloud className="w-4 h-4 text-[#FF6B1A]" strokeWidth={2} /><span>Sync field jobs across the crew</span></div>
                 <div className="flex items-center gap-2"><Users className="w-4 h-4 text-[#FF6B1A]" strokeWidth={2} /><span>Rig-scoped chat, tasks, timecards</span></div>
@@ -135,8 +141,17 @@ const Login = () => {
               </div>
 
               <div className="mt-6 bg-[#FF6B1A]/10 border border-[#FF6B1A]/30 rounded-lg p-3 text-xs">
-                <p className="font-bold text-[#FF6B1A] mb-1">Free Basic · Upgrade when you need more</p>
-                <p className="text-white/70">Start with 17 offline calculators and emergency SOPs. CT Field Workbook Pro adds collaboration and sync for <span className="font-semibold text-white">$9.99 USD / user / month</span>.</p>
+                {FREE_TESTING ? (
+                  <>
+                    <p className="font-bold text-[#FF6B1A] mb-1">Free while we test</p>
+                    <p className="text-white/70">Calculators, emergency SOPs, crew tools, live rig screens and share links are all free. Only <span className="font-semibold text-white">Fleet and Enterprise</span> are paid.</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-bold text-[#FF6B1A] mb-1">Free Basic · Upgrade when you need more</p>
+                    <p className="text-white/70">Start with 17 offline calculators and emergency SOPs. CT Field Workbook Pro adds collaboration and sync for <span className="font-semibold text-white">$9.99 USD / user / month</span>.</p>
+                  </>
+                )}
               </div>
             </div>
           </div>

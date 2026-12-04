@@ -53,6 +53,24 @@ p, li, dd, label { line-height: 1.5; }
 .job-legacy-screen [class*="bg-[#F3F4F6]"] { background-color: #0d1526; color: #e2e8f0; }
 .job-legacy-screen [class*="bg-[#F8D7DA]"] { background-color: #3f1720; color: #fecdd3; }
 
+/* Tailwind orange-600 with white text is 3.5:1; orange-700 passes 4.5:1. Class tokens (not substrings) so hover:/variant utilities are untouched. */
+.bg-orange-600.text-white { background-color: #c2410c; }
+.bg-orange-600.text-white:hover { background-color: #9a3412; }
+
+/* Orange-600 buttons that inherit near-white text, and the amber status pill (white on #C36600 is 4.0:1). */
+.bg-orange-600:not(.text-white):not([class*="text-black"]):not([class*="text-slate-9"]) { background-color: #c2410c; color: #fff; }
+[class*="bg-[#C36600]"], [style*="rgb(195, 102, 0)"] { background-color: #8f4c00 !important; }
+
+/* Light tints and dark-red/brown text that survive on the dark legacy calculator screens. */
+.job-legacy-screen [class*="bg-[#F0F0F0]"], .job-legacy-screen [class*="bg-[#FFF7EF]"] { background-color: #0d1526; color: #e2e8f0; }
+.job-legacy-screen [class*="bg-[#FEE2E2]"] { background-color: #3f1720; color: #fecdd3; }
+.job-legacy-screen [class*="bg-[#FEF3C7]"] { background-color: #3a2a0d; color: #fde68a; }
+.job-legacy-screen :is([class*="bg-[#DCFCE7]"], [class*="bg-[#E6F4EA]"], [class*="bg-[#E8F5E9]"]) { background-color: #0f2a1d; color: #bbf7d0; }
+.job-legacy-screen [class*="bg-[#DBEAFE]"] { background-color: #12243f; color: #bfdbfe; }
+.job-legacy-screen [class*="text-[#0C4A6E]"] { color: #bae6fd; }
+.job-legacy-screen [class*="text-[#8B0000]"] { color: #fda4af; }
+.job-legacy-screen [class*="text-[#8A3000]"] { color: #ffb487; }
+
 /* Translucent white text on dark panels (login, tours): 40% and below fail 4.5:1. */
 [class*="text-white/20"], [class*="text-white/30"], [class*="text-white/40"] { color: rgba(255, 255, 255, 0.72); }
 

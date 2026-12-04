@@ -59,6 +59,8 @@ import FieldToolsBar from "./components/FieldToolsBar";
 import UnifiedAegisPlatform from "./components/UnifiedAegisPlatform";
 import "./App.css";
 import { toolForPath } from "./config/toolRegistry";
+import { rememberReturnTo } from "./lib/returnTo";
+import { useModalSlot } from "./lib/modalQueue";
 import { planRole, canView, useRoleView } from "./lib/roles";
 import { Analytics } from "@vercel/analytics/react";
 
@@ -77,7 +79,10 @@ const ProtectedRoute = ({ children, feature, view, sharedOnly = false }) => {
       </div>
     );
   }
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) {
+    rememberReturnTo(`${location.pathname}${location.search}`);
+    return <Navigate to="/login" replace />;
+  }
   if (sharedOnly && !["guest", "supervisor", "management"].includes(planRole(user))) return <Navigate to="/job" replace />;
   if (view && !canView(user, view)) return <Navigate to="/job" replace />;
   const tool = toolForPath(location.pathname);
@@ -175,8 +180,9 @@ const TierTutorialMount = () => {
   const { user } = useAuth();
   const { loaded } = useTier();
   const { open, close } = useTierTutorial();
+  const show = useModalSlot("tier-tutorial", 1, Boolean(user && loaded && open));
   if (!user || !loaded) return null;
-  return <TierTutorial open={open} onClose={close} />;
+  return <TierTutorial open={show} onClose={close} />;
 };
 
 // Toast position adapts to viewport: top-center on desktop (easy to see), top-right on mobile
