@@ -25,9 +25,9 @@ p, li, dd, label { line-height: 1.5; }
 
 /* ── Colour contrast ─────────────────────────────────────────── */
 /* White on brand orange (#FF6B1A) is 2.8:1. A deeper orange gives 5.6:1 with the same look. */
-[class*="bg-[#FF6B1A]"]:not([class*="bg-[#FF6B1A]/"]):not([class*="text-[#0"]):not([class*="text-black"]):not([class*="text-slate-9"]):not(.job-legacy-screen button) { background-color: #b94106; }
-[class*="bg-[#FF6B1A]"]:not([class*="bg-[#FF6B1A]/"]):not([class*="text-[#0"]):not([class*="text-black"]):not([class*="text-slate-9"]):not(.job-legacy-screen button):hover { background-color: #8a3704; }
-[class*="bg-[#FF9053]"]:not([class*="text-[#0"]):not([class*="text-black"]) { background-color: #b94106; }
+[class~="bg-[#FF6B1A]"]:not([class*="text-[#0"]):not([class*="text-black"]):not([class*="text-slate-9"]):not(.job-legacy-screen button) { background-color: #b94106; }
+[class~="bg-[#FF6B1A]"]:not([class*="text-[#0"]):not([class*="text-black"]):not([class*="text-slate-9"]):not(.job-legacy-screen button):hover { background-color: #8a3704; }
+[class~="bg-[#FF9053]"]:not([class*="text-[#0"]):not([class*="text-black"]) { background-color: #b94106; }
 
 /* Inline-styled orange chips and tabs with white text (same 2.8:1 problem). */
 [style*="background: rgb(255, 107, 26)"]:not([style*="color: rgb(11"]):not([style*="color: rgb(13"]):not([style*="color: rgb(23"]),
@@ -59,7 +59,7 @@ p, li, dd, label { line-height: 1.5; }
 
 /* Orange-600 buttons that inherit near-white text, and the amber status pill (white on #C36600 is 4.0:1). */
 .bg-orange-600:not(.text-white):not([class*="text-black"]):not([class*="text-slate-9"]) { background-color: #c2410c; color: #fff; }
-[class*="bg-[#C36600]"], [style*="rgb(195, 102, 0)"] { background-color: #8f4c00 !important; }
+[class~="bg-[#C36600]"], [style*="background: rgb(195, 102, 0)"], [style*="background-color: rgb(195, 102, 0)"] { background-color: #8f4c00 !important; }
 
 /* Light tints and dark-red/brown text that survive on the dark legacy calculator screens. */
 .job-legacy-screen [class*="bg-[#F0F0F0]"], .job-legacy-screen [class*="bg-[#FFF7EF]"] { background-color: #0d1526; color: #e2e8f0; }
