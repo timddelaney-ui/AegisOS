@@ -156,6 +156,8 @@ def test_opcua_quality_filtering_excludes_bad_encoder_from_consensus(store):
     {"endpoint": "opc.tcp://192.0.2.10:4840"},
     {"endpoint": "opc.tcp://192.0.2.10:4840", "security_policy": "None", "allow_insecure_localhost": True},
     {"endpoint": "opc.tcp://192.0.2.10:4840", "security_policy": "Basic256Sha256"},
+    {"endpoint": "opc.tcp://192.0.2.10:4840", "security_policy": "Basic256Sha256",
+     "client_cert": "/client.der", "client_key": "/client.pem"},
     {"endpoint": "opc.tcp://localhost:4840", "security_policy": "None", "allow_insecure_localhost": True,
      "username": "operator"},
 ])

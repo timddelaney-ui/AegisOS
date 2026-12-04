@@ -34,13 +34,14 @@ disk alerts before field operation.
 The Modbus adapter only polls registers; the WITS 0 adapter only reads the
 configured TCP stream; and the OPC UA adapter only reads configured nodes by
 polling or data-change subscription. OPC UA requires an explicit security
-policy and client certificate/key. Unsecured OPC UA is restricted to explicitly
-enabled localhost simulator testing. Use a server-side OPC UA account with
-read-only permissions; the adapter does not provide PLC write operations. Do
-not route the service to safety interlocks. Require a customer-approved point
-map, OT/network review, and isolated bench test against an endpoint that rejects
-writes before field use. Commercial-readiness validation, including a timed
-clean-machine installation and rollback drill, is tracked in
+policy, client certificate/key, and a pinned server certificate. Unsecured OPC
+UA is restricted to explicitly enabled localhost simulator testing. Use a
+server-side OPC UA account with read-only permissions; the adapter does not
+provide PLC write operations. Do not route the service to safety interlocks.
+Require a customer-approved point map, OT/network review, and isolated bench
+test against an endpoint that rejects writes before field use.
+Commercial-readiness validation, including a timed clean-machine installation
+and rollback drill, is tracked in
 [`beta/COMMERCIAL_ADOPTION_GATES.md`](beta/COMMERCIAL_ADOPTION_GATES.md).
 
 ## Cloud integration and acceptance gates
@@ -112,7 +113,7 @@ channels, then `load_tag_map()` + `build_adapter(cfg, EdgeSink(store))` and `awa
 normalisation (`m/min->ft/min`, `m3->bbl`, `kPa->psi`, ...). Samples land in `telemetry_snapshots`,
 `telemetry_events` (`*_vol`) and `encoder_consensus` (warning when any `|D_i - D_j| > 2.0 ft`).
 * Modbus TCP: holding/input registers, `ABCD/CDAB/BADC/DCBA`, scale/offset, block batching.
-* OPC UA: secured client connection, poll or subscription, Bad-quality samples are logged and excluded from consensus. Use server-side read-only credentials.
+* OPC UA: pinned server certificate, client certificate/key, poll or subscription, Bad-quality samples are logged and excluded from consensus. Use server-side read-only credentials.
 * WITS0 (TCP `&&`/`!!` frames, codes such as 0108/0112/0113/0121) and WITSML XML/JSON via `ingest_witsml`.
 Simulators live in `tests/edge/simulators.py`; run `pytest tests/edge` (needs `asyncua`, `pyyaml`).
 Not yet validated against physical PLCs.

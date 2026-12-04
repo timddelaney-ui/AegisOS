@@ -32,8 +32,13 @@ class OpcUaAdapter(BaseDaqAdapter):
         if policy == "None":
             if parsed.hostname not in ("localhost", "127.0.0.1", "::1") or not c.get("allow_insecure_localhost"):
                 raise ValueError("unsecured OPC UA is allowed only for explicitly enabled localhost testing")
-        elif not c.get("client_cert") or not c.get("client_key"):
-            raise ValueError("OPC UA secure connections require client_cert and client_key")
+        else:
+            if policy not in ("Basic256Sha256", "Aes128Sha256RsaOaep", "Aes256Sha256RsaPss"):
+                raise ValueError(f"unsupported OPC UA security policy: {policy!r}")
+            if not all(c.get(key) for key in ("client_cert", "client_key", "server_cert")):
+                raise ValueError("OPC UA secure connections require client_cert, client_key, and pinned server_cert")
+            if c.get("security_mode", "SignAndEncrypt") not in ("Sign", "SignAndEncrypt"):
+                raise ValueError("OPC UA security_mode must be 'Sign' or 'SignAndEncrypt'")
         if bool(c.get("username")) != bool(c.get("password")):
             raise ValueError("OPC UA username and password must be configured together")
         mode = c.get("mode", "poll")

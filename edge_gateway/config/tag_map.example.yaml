@@ -22,6 +22,7 @@ adapters:
       security_mode: SignAndEncrypt
       client_cert: /etc/aegis/opcua/client.der
       client_key: /etc/aegis/opcua/client.pem
+      server_cert: /etc/aegis/opcua/server.der
       mode: subscribe                     # or poll
       publish_ms: 250
     tags:
