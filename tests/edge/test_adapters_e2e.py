@@ -4,6 +4,7 @@ import socket
 import sqlite3
 
 import pytest
+from asyncua import ua
 
 from edge_gateway.adapters import EdgeSink, build_adapter, load_tag_map, parse_tag_map
 from edge_gateway.adapters.modbus_tcp import decode_registers, encode_registers, plan_blocks
@@ -137,6 +138,9 @@ def test_opcua_quality_filtering_excludes_bad_encoder_from_consensus(store):
                           "mode": mode, "publish_ms": 50}
             ad = build_adapter(cfg("opcua", connection, tags), EdgeSink(store))
             await ad.connect()
+            with pytest.raises(ua.UaStatusCodeError) as exc:
+                await ad._nodes["encoder_1_depth_ft"].write_value(999.0)
+            assert exc.value.code in (ua.StatusCodes.BadNotWritable, ua.StatusCodes.BadUserAccessDenied)
             if mode == "subscribe":
                 await asyncio.sleep(0.5)
             res[mode] = ad.emit(await ad.poll_or_subscribe(), ts=f"2026-01-01T00:00:0{len(res)}+00:00")
