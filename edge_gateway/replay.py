@@ -138,10 +138,13 @@ class MqttReplayRunner:
         client_cert: Optional[str] = None,
         client_key: Optional[str] = None,
         qos: int = 1,
+        username: Optional[str] = None,
+        password: Optional[str] = None,
         **publisher_kwargs,
     ):
         self.store, self.host, self.port, self.qos = store, host, port, qos
         self.ca_file, self.client_cert, self.client_key = ca_file, client_cert, client_key
+        self.username, self.password = username, password
         self.publisher = BatchReplayPublisher(store, self._publish, **publisher_kwargs)
         self.stop_event = threading.Event()
         self.wake = threading.Event()
@@ -165,6 +168,8 @@ class MqttReplayRunner:
             clean_session=False,
             protocol=mqtt.MQTTv311,
         )
+        if self.username:
+            client.username_pw_set(self.username, self.password)
         if self.ca_file:
             client.tls_set(
                 ca_certs=self.ca_file, certfile=self.client_cert, keyfile=self.client_key,

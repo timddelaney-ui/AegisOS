@@ -41,12 +41,9 @@ logger = logging.getLogger(__name__)
 # Users can override via DaqConfig.channel_map.
 # -----------------------------------------------------------------
 DEFAULT_WITS_MAP = {
-    "0108": "depth_ft",              # bit depth (ft)
-    "0111": "weight_lb",             # hook load (lbf)
-    "0112": "p_internal_psi",        # standpipe pressure (psi)
-    "0114": "p_external_psi",        # casing pressure (psi)
-    "0127": "traction_pressure_psi", # injector traction psi
-    "0128": "axial_force_lbf",       # tool-face axial (lbf)
+    "0108": "depth_ft",              # bit depth (units as sent by the source)
+    "0114": "weight_lb",             # hook load (often klbf at source: verify scaling)
+    "0121": "p_internal_psi",        # standpipe pressure (verify units)
 }
 
 # -----------------------------------------------------------------
@@ -183,7 +180,7 @@ async def _modbus_tcp_task(cfg: Dict[str, Any], on_sample):
                     continue
                 count = 2 if dtype in ("int32", "uint32", "float32") else 1
                 try:
-                    rr = await client.read_holding_registers(address=addr, count=count, slave=unit)
+                    rr = await client.read_holding_registers(address=addr, count=count, device_id=unit)
                     if rr.isError():
                         continue
                     val = _decode_regs(rr.registers, dtype)
