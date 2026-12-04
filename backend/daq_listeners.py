@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 # -----------------------------------------------------------------
 DEFAULT_WITS_MAP = {
     "0108": "depth_ft",              # bit depth (units as sent by the source)
-    "0114": "weight_lb",             # hook load (often klbf at source: verify scaling)
+    "0114": "weight_lb",             # hook load (lbf or daN at source, NOT converted here: verify)
     "0121": "p_internal_psi",        # standpipe pressure (verify units)
 }
 
