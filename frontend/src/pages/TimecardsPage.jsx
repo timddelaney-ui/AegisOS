@@ -194,7 +194,7 @@ export default function TimecardsPage() {
           </div>
 
           <div className="space-y-1">
-            <div className="grid grid-cols-12 gap-1 text-[9px] font-bold uppercase text-[#595959] px-1">
+            <div className="hidden sm:grid grid-cols-12 gap-1 text-[9px] font-bold uppercase text-[#595959] px-1" aria-hidden="true">
               <span className="col-span-3">Activity (pay code)</span>
               <span className="col-span-1 text-right">Hours</span>
               <span className="col-span-1 text-right">Rate</span>
@@ -206,20 +206,31 @@ export default function TimecardsPage() {
               const rate = previewRate(a.pay_code);
               const pc = payCodeMap[a.pay_code];
               const lineTotal = rate * (Number(a.hours) || 0);
+              const miniLabel = "sm:hidden block text-[10px] font-bold uppercase text-[#595959] text-left";
               return (
-                <div key={a._rowId} data-testid={`shift-row-${i}`} className="grid grid-cols-12 gap-1 items-center text-xs">
-                  <select data-testid={`shift-paycode-${i}`} aria-label={`Pay code, line ${i + 1}`} value={a.pay_code} onChange={(e) => updateActivity(i, "pay_code", e.target.value)} className="col-span-3 border rounded px-1 py-0.5">
+                <div key={a._rowId} data-testid={`shift-row-${i}`} className="grid grid-cols-6 sm:grid-cols-12 gap-1.5 sm:gap-1 items-end sm:items-center text-xs rounded-lg border border-[#E5E5E5] bg-[#FAFAFA] p-2 sm:border-0 sm:bg-transparent sm:p-0">
+                  <select data-testid={`shift-paycode-${i}`} aria-label={`Pay code, line ${i + 1}`} value={a.pay_code} onChange={(e) => updateActivity(i, "pay_code", e.target.value)} className="col-span-6 sm:col-span-3 border rounded px-1 py-1 sm:py-0.5 min-h-11 sm:min-h-0">
                     {payCodes.map((p) => <option key={p.code} value={p.code}>{p.label}{p.is_per_diem ? " (days)" : ""}</option>)}
                   </select>
-                  <input data-testid={`shift-hours-${i}`} aria-label={`Hours, line ${i + 1}`} type="number" step="0.25" min="0" value={a.hours}
-                    onChange={(e) => updateActivity(i, "hours", e.target.value)}
-                    className="col-span-1 border rounded px-1 py-0.5 text-right tabular-nums" />
-                  <span className="col-span-1 text-right tabular-nums text-[#595959]">
+                  <label className="col-span-2 sm:col-span-1 block">
+                    <span className={miniLabel}>Hours</span>
+                    <input data-testid={`shift-hours-${i}`} aria-label={`Hours, line ${i + 1}`} type="number" step="0.25" min="0" value={a.hours}
+                      onChange={(e) => updateActivity(i, "hours", e.target.value)}
+                      className="w-full border rounded px-1 py-1 sm:py-0.5 min-h-11 sm:min-h-0 text-right tabular-nums" />
+                  </label>
+                  <span className="col-span-2 sm:col-span-1 sm:text-right tabular-nums text-[#595959]">
+                    <span className={miniLabel}>Rate</span>
                     ${rate.toFixed(2)}{pc?.is_per_diem ? "/d" : "/hr"}
                   </span>
-                  <span className="col-span-1 text-right tabular-nums font-bold">${lineTotal.toFixed(2)}</span>
-                  <input value={a.description} aria-label={`Notes, line ${i + 1}`} placeholder="(optional)" onChange={(e) => updateActivity(i, "description", e.target.value)} className="col-span-5 border rounded px-1 py-0.5" />
-                  <button data-testid={`shift-remove-${i}`} onClick={() => removeActivity(i)} className="col-span-1 text-[#C00000] p-0.5 justify-self-end" aria-label={`Remove line ${i + 1}`}><Trash2 className="w-3.5 h-3.5" /></button>
+                  <span className="col-span-2 sm:col-span-1 sm:text-right tabular-nums font-bold">
+                    <span className={miniLabel}>Line $</span>
+                    ${lineTotal.toFixed(2)}
+                  </span>
+                  <label className="col-span-5 sm:col-span-5 block">
+                    <span className={miniLabel}>Notes</span>
+                    <input value={a.description} aria-label={`Notes, line ${i + 1}`} placeholder="(optional)" onChange={(e) => updateActivity(i, "description", e.target.value)} className="w-full border rounded px-1 py-1 sm:py-0.5 min-h-11 sm:min-h-0" />
+                  </label>
+                  <button data-testid={`shift-remove-${i}`} onClick={() => removeActivity(i)} className="col-span-1 text-[#C00000] min-h-11 sm:min-h-0 p-0.5 justify-self-end" aria-label={`Remove line ${i + 1}`}><Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" /></button>
                 </div>
               );
             })}
