@@ -104,38 +104,6 @@ export const FEATURE_SPECS = {
   fleet_assignments: { minTier: TIER_FLEET, visibility: "hidden", label: "Fleet & Engineer Assignment Portal" },
 };
 
-export const ROUTE_FEATURES = {
-  "/hub": "hub",
-  "/app": "workbooks",
-  "/sop": "sop_library",
-  "/team": "team_mgmt",
-  "/jobs": "jobs_ledger",
-  "/equipment": "equipment_assets",
-  "/schedule": "crew_schedule",
-  "/treatment": "treatment_log",
-  "/ctd-calculator": "ct_drill_calc",
-  "/documents": "documents",
-  "/erp-template": "erp_templates",
-  "/crew-contacts": "crew_contacts",
-  "/reels": "reels_mgmt",
-  "/stress": "von_mises",
-  "/fatigue": "reel_fatigue",
-  "/wellbore": "wellbore_3d",
-  "/certs": "certifications",
-  "/tasks": "daily_tasks",
-  "/parts-orders": "parts_orders",
-  "/timecards": "timecards",
-  "/crew-admin": "rbac_admin",
-  "/live": "live_ops",
-  "/live-ops": "live_ops",
-  "/daq": "daq_ingest",
-  "/security": "security_compliance",
-  "/shadow": "shadow_mode",
-  "/executive": "exec_dashboard",
-  "/manager": "manager_dashboard",
-  "/unified-platform": "fleet_assignments",
-};
-
 export const tierIndex = (tier) => Math.max(0, TIER_ORDER.indexOf(normalizeTier(tier)));
 export const tierHasAccess = (tier, featureId) => {
   const spec = FEATURE_SPECS[featureId];

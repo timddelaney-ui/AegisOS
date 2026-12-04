@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { AlertOctagon, BriefcaseBusiness, ClipboardList, Gauge } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { planRole, ROLE_LABEL } from "../lib/roles";
 import { useCockpitSignals } from "../hooks/useCockpitSignals";
@@ -12,15 +11,11 @@ import { DirectionBadge, EncoderBanner, EncoderCounters } from "../components/co
 import JobLogWorkbook from "../components/JobLogWorkbook";
 import UnitSystemSwitcher from "../components/cockpit/UnitSystemSwitcher";
 import { useUnits } from "../context/UnitContext";
+import { navItemForRoute } from "../config/toolRegistry";
 
 const Boundary = Boundaries.WidgetBoundary || Boundaries.default;
 const RIG_KEY = "aegis_cockpit_rig_id";
-const railLinks = [
-  { to: "/cockpit", label: "Operator Cockpit", Icon: Gauge },
-  { to: "/job", label: "Job", Icon: BriefcaseBusiness },
-  { to: "/log", label: "Treatment Log / Notes", Icon: ClipboardList },
-  { to: "/sop", label: "Emergency SOPs", Icon: AlertOctagon },
-];
+const railLinks = ["/cockpit", "/job", "/log", "/sop"].map(navItemForRoute).filter(Boolean);
 
 function Widget({ name, children, className = "" }) {
   return (

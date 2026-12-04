@@ -81,14 +81,6 @@ export const isManagement = (user) => planRole(user) === "management";
 export const isCrew = (user) => planRole(user) === "crew";
 export const isLeadOpOrHigher = (user) => tierRank(tierRole(user)) >= 1;
 
-// Operational routes a guest / client can still see (view-only).
-// Everything NOT in this set is hidden for guests — pay, schedule, planning, crew admin.
-export const GUEST_ALLOWED_PATHS = new Set([
-  "/job", "/live", "/log", "/calc", "/more", "/sop",
-  "/hub", "/live-ops", "/stress", "/fatigue", "/wellbore", "/reels",
-  "/treatment", "/documents", "/erp-template", "/app", "/ctd-calculator",
-]);
-
 export const ROLE_LABEL = {
   guest: "Client · Guest",
   crew: "Crew",
