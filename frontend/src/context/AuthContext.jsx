@@ -83,8 +83,8 @@ export const AuthProvider = ({ children }) => {
     updateUser(data);
     setOfflineWorkspace(false);
     if (data?.user_id) {
-      const { user_id, name, role, team_id, subscription_tier, subscription_status, trial_expires_at, effective_plan } = data;
-      try { localStorage.setItem(OFFLINE_SESSION_KEY, JSON.stringify({ user_id, name, role, team_id, subscription_tier, subscription_status, trial_expires_at, effective_plan })); }
+      const { user_id, name, role, team_id, subscription_tier, subscription_status, trial_expires_at, effective_plan, free_testing } = data;
+      try { localStorage.setItem(OFFLINE_SESSION_KEY, JSON.stringify({ user_id, name, role, team_id, subscription_tier, subscription_status, trial_expires_at, effective_plan, free_testing })); }
       catch (error) { console.warn("[Auth] could not cache offline workspace", error?.message); }
     }
   }, []);

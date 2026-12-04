@@ -8,6 +8,7 @@ const LABELS = { "/job": "Job", "/live": "Live", "/log": "Log", "/calc": "Calc",
 
 export const SHORTCUTS = [
   { keys: "/", label: "Search tools" },
+  { keys: "n", label: "New link" },
   ...Object.entries(GO_KEYS).map(([key, route]) => ({ keys: `g then ${key}`, label: `Go to ${LABELS[route]}`, route })),
   { keys: "?", label: "Show this list" },
 ];
@@ -15,7 +16,7 @@ export const SHORTCUTS = [
 const isTyping = (el) => !!el && (["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.isContentEditable);
 
 // Keyboard shortcuts for the shell. Never fires while typing, with modifier keys, or while a dialog is open.
-export function useShellShortcuts({ routes, onHelp }) {
+export function useShellShortcuts({ routes, onHelp, onCreateLink }) {
   const navigate = useNavigate();
   const pending = useRef(null);
   useEffect(() => {
@@ -35,9 +36,10 @@ export function useShellShortcuts({ routes, onHelp }) {
         // The search box is hidden on phones; "More" has its own search field.
         if (input && input.offsetParent !== null) input.focus(); else navigate("/more");
       } else if (event.key === "?") { event.preventDefault(); onHelp?.(); }
+      else if (event.key.toLowerCase() === "n" && onCreateLink) { event.preventDefault(); onCreateLink(); }
       else if (event.key.toLowerCase() === "g") pending.current = setTimeout(clear, 1200);
     };
     document.addEventListener("keydown", onKeyDown);
     return () => { document.removeEventListener("keydown", onKeyDown); clear(); };
-  }, [navigate, onHelp, routes]);
+  }, [navigate, onHelp, onCreateLink, routes]);
 }

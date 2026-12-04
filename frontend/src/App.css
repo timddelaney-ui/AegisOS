@@ -152,6 +152,11 @@ input[type="number"] {
 .app-topbar .job-brand { flex: 0 0 auto; }
 .app-back { display: inline-flex; align-items: center; gap: .15rem; color: #e2e8f0; font-weight: 700; font-size: .875rem; flex: 0 1 auto; min-width: 0; }
 .app-back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job-heading { display: flex; flex-direction: column; gap: .75rem; }
+@media (min-width: 640px) { .job-heading { flex-direction: row; align-items: center; justify-content: space-between; } }
+.app-create-link { display: none; align-items: center; gap: .4rem; min-height: 2.75rem; padding: 0 .9rem; border-radius: .5rem; background: #ff8a45; color: #17100b; font-weight: 800; white-space: nowrap; }
+.app-create-link:hover { background: #ffa066; }
+@media (min-width: 1024px) { .app-create-link { display: inline-flex; } }
 .app-user-trigger { display: inline-flex; align-items: center; justify-content: center; border-radius: 9999px; color: #e2e8f0; border: 1px solid #64748b; }
 .job-status-row { flex-wrap: wrap; }
 .app-page-title { flex: 1 1 auto; font-size: .875rem; font-weight: 700; color: #e2e8f0; }

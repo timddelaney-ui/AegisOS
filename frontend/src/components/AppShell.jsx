@@ -18,6 +18,9 @@ import Breadcrumbs from "./shell/Breadcrumbs";
 import GlobalSearch from "./shell/GlobalSearch";
 import ShellTab from "./shell/ShellTab";
 import ShortcutsDialog from "./shell/ShortcutsDialog";
+import CreateLinkPanel from "./links/CreateLinkPanel";
+import CreateLinkButton, { useCanCreateLink } from "./links/CreateLinkButton";
+import { openCreateLink } from "../lib/shareLink";
 import SidebarNav from "./shell/SidebarNav";
 import UserMenu from "./shell/UserMenu";
 import { useShellShortcuts } from "./shell/useShellShortcuts";
@@ -45,7 +48,9 @@ export default function AppShell() {
   const openHelp = useCallback(() => setHelpOpen(true), []);
   const routeKey = tabs.map((tab) => tab.route).join(",");
   const shortcutRoutes = useMemo(() => [...routeKey.split(",").filter(Boolean), "/sop"], [routeKey]);
-  useShellShortcuts({ routes: shortcutRoutes, onHelp: openHelp });
+  const canCreateLink = useCanCreateLink();
+  const openLink = useCallback(() => openCreateLink(), []);
+  useShellShortcuts({ routes: shortcutRoutes, onHelp: openHelp, onCreateLink: canCreateLink ? openLink : undefined });
   const toggleSidebar = () => setCollapsed((value) => {
     try { localStorage.setItem(SIDEBAR_KEY, value ? "0" : "1"); } catch { /* storage unavailable */ }
     return !value;
@@ -68,6 +73,7 @@ export default function AppShell() {
           </select>
           <span className="job-rig-badge app-rig-desktop">{rigLabel(rigId)}</span>
           <Link to="/sop" className="job-sop" aria-label="Emergency SOPs"><AlertOctagon size={18} aria-hidden="true" /> <span className="lg:hidden">SOP</span><span className="hidden lg:inline">Emergency SOPs</span></Link>
+          <CreateLinkButton variant="bar" testId="topbar-create-link" />
           <UserMenu onShowShortcuts={openHelp} />
         </header>
         <div className="job-status-row" data-testid="persistent-nav" data-role={role}>
@@ -82,7 +88,8 @@ export default function AppShell() {
       <nav className="job-bottom-nav" aria-label="Main navigation">
         {tabs.map((tab) => <ShellTab key={tab.route} {...tab} pathname={pathname} section={section} className="job-tab" />)}
       </nav>
-      <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
+      <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} canCreateLink={canCreateLink} />
+      <CreateLinkPanel />
       <BetaFeedbackDrawer />
     </div>
   );

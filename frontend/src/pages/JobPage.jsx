@@ -10,6 +10,7 @@ import { useCachedApi } from "../hooks/useCachedApi";
 import JobGauges from "../components/JobGauges";
 import JobDetails from "../components/JobDetails";
 import HandoverModal from "../components/HandoverModal";
+import CreateLinkButton from "../components/links/CreateLinkButton";
 
 function TodayStrip() {
   const { rig } = useActiveJob();
@@ -61,7 +62,10 @@ export default function JobPage() {
   const shortcuts = filterTools({ phase: job.phase, user, ...tier }).filter((tool) => items.some((item) => item.toolId === tool.id));
   return (
     <div className="job-page" data-testid="job-home">
-      <div><h1 className="text-xl font-bold">{job.well.name || "Active job"}</h1><p className="job-muted">Run {job.runNumber} / {JOB_PHASES[phaseIndex].title}</p></div>
+      <div className="job-heading">
+        <div><h1 className="text-xl font-bold">{job.well.name || "Active job"}</h1><p className="job-muted">Run {job.runNumber} / {JOB_PHASES[phaseIndex].title}</p></div>
+        <CreateLinkButton variant="primary" testId="job-create-link" />
+      </div>
       <nav aria-label="Job phase" className="job-phases">
         {JOB_PHASES.map((phase) => <button key={phase.id} className="job-secondary" aria-pressed={phase.id === job.phase} onClick={() => job.updateJob({ phase: phase.id })}>{phase.title}</button>)}
       </nav>

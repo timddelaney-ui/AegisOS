@@ -75,6 +75,14 @@ const webpackConfig = {
       },
     },
   },
+  jest: {
+    configure: {
+      // Mirror the webpack "@" alias so components that import "@/lib/utils" can be unit tested.
+      moduleNameMapper: {
+        '^@/(.*)$': '<rootDir>/src/$1',
+      },
+    },
+  },
   webpack: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
