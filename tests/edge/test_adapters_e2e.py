@@ -43,6 +43,8 @@ def cfg(protocol, connection, tags):
 def test_units():
     assert normalize(100, "m/min")[0] == pytest.approx(328.084, rel=1e-4)
     assert normalize(1, "m3") == (pytest.approx(6.28981), "bbl")
+    assert normalize(1000, "lbf") == (1000, "lbs")
+    assert normalize(1000, "daN") == (pytest.approx(2248.08943), "lbs")
     assert normalize(100, "kPa") == (pytest.approx(14.5038, rel=1e-4), "psi")
     with pytest.raises(ValueError):
         normalize(1, "furlong")

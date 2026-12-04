@@ -4,6 +4,7 @@ from __future__ import annotations
 import abc
 import asyncio
 import logging
+import math
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -28,15 +29,19 @@ class Reading:
 class EdgeSink:
     """Turns normalised readings into snapshot + fluid totalizer events + encoder consensus rows."""
 
-    def __init__(self, store: EdgeStore):
+    def __init__(self, store: EdgeStore, encoder_max_age_s: float = 5.0):
         self.store = store
+        self.encoder_max_age_s = encoder_max_age_s
+        # Latest good depth per encoder, shared by every adapter feeding this sink.
+        self._encoders: Dict[str, tuple] = {}
 
-    def ingest(self, readings: Iterable[Reading], ts: Optional[str] = None, historical: int = 0) -> Dict[str, object]:
+    def ingest(self, readings: Iterable[Reading], ts: Optional[str] = None, historical: int = 0,
+               missing: Iterable[str] = ()) -> Dict[str, object]:
         ts = ts or datetime.now(timezone.utc).isoformat()
         channels: Dict[str, float] = {}
         bad: Set[str] = set()
         for r in readings:
-            if r.good:
+            if r.good and math.isfinite(r.value):
                 channels[r.channel] = r.value
             else:
                 bad.add(r.channel)
@@ -49,7 +54,16 @@ class EdgeSink:
                 self.store.record_events(events, is_historical_sync=historical)
         result = None
         if any(c in channels or c in bad for c in ENCODER_CHANNELS):
-            depths = {c: channels.get(c) for c in ENCODER_CHANNELS}
+            now = time.monotonic()
+            for c in missing:
+                self._encoders.pop(c, None)
+            for c in ENCODER_CHANNELS:
+                if c in bad:
+                    self._encoders.pop(c, None)
+                elif c in channels:
+                    self._encoders[c] = (channels[c], now)
+            fresh = {c: v for c, (v, seen) in self._encoders.items() if now - seen <= self.encoder_max_age_s}
+            depths = {c: fresh.get(c) for c in ENCODER_CHANNELS}
             result = self.store.record_consensus(
                 [{"ts": ts, "depths": depths, "excluded": sorted(bad & set(ENCODER_CHANNELS))}],
                 is_historical_sync=historical)[0]
@@ -94,7 +108,11 @@ class BaseDaqAdapter(abc.ABC):
         return Reading(tag.channel, value, unit, good)
 
     def emit(self, readings: List[Reading], ts: Optional[str] = None) -> Dict[str, object]:
-        out = self.sink.ingest(readings, ts=ts)
+        # A polled source that omits a mapped channel no longer vouches for it. Subscriptions
+        # only report changes, so their last value stays until it ages out.
+        missing = () if self.config.connection.get("mode") == "subscribe" else (
+            set(self.tags) - {r.channel for r in readings})
+        out = self.sink.ingest(readings, ts=ts, missing=missing)
         self.last_ok = time.monotonic()
         return out
 
