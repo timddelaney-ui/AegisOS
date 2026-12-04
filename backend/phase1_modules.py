@@ -514,6 +514,8 @@ def register_phase1(
         if res.deleted_count == 0:
             raise HTTPException(404, "Reel not found.")
         await db.reel_fatigue.delete_many({"reel_id": reel_id, "team_id": user.get("team_id")})
+        from routes.ct_fatigue import delete_reel_data
+        await delete_reel_data(db, user.get("team_id"), reel_id)
         return {"success": True}
 
     @api_router.post("/reels/upload")

@@ -1,14 +1,13 @@
 import React, { useMemo, useState, useEffect, useRef } from "react";
 import { Phase1PageHeader } from "../components/Phase1Header";
-import { useCurrentDepth } from "../context/ActiveReelContext";
-import { useActiveJobSelection } from "../context/ActiveJobContext";
-import { useJobPrefill } from "../hooks/useJobPrefill";
+import { useStressInputs } from "../hooks/useStressInputs";
 import { useUnits } from "../context/UnitContext";
-import { triaxialVonMises, vmEnvelope, intervalAt } from "../lib/ctPhysics";
-import { AlertTriangle, Volume2, VolumeX, Zap } from "lucide-react";
+import { GRADE_SMYS, triaxialVonMises, vmEnvelope } from "../lib/ctPhysics";
+import { AlertTriangle, Volume2, VolumeX } from "lucide-react";
 import ShareLinksButton from "../components/ShareLinksButton";
 import StressStateDiagram from "../components/StressStateDiagram";
 import CTSegmentStressWorkbench from "../components/CTSegmentStressWorkbench";
+import UnitNumberInput from "../components/UnitNumberInput";
 import { EngineeringDisclaimer } from "../components/AdvisoryDisclaimer";
 
 const PAD = 44;
@@ -19,31 +18,35 @@ const num = (v, def = 0) => {
   return Number.isFinite(n) ? n : def;
 };
 
+// Symmetric ticks in display units; integer stepping avoids float drift ("-0").
+function niceTicks(maxAbs) {
+  if (!(maxAbs > 0)) return [];
+  const step = Math.pow(10, Math.floor(Math.log10(maxAbs))) / 2;
+  const ticks = [];
+  for (let i = Math.ceil(-maxAbs / step); i * step <= maxAbs; i += 1) ticks.push(i * step);
+  return ticks;
+}
+
+const tickLabel = (t) => (Math.abs(t) >= 1000 ? `${(t / 1000).toFixed(0)}k` : `${Number(t.toFixed(1))}`);
+
 export default function VonMisesPage() {
-  const { activeReel } = useActiveJobSelection();
-  const { currentDepth, setCurrentDepth } = useCurrentDepth();
-  const seed = useJobPrefill();
+  // One shared input source for the egg, the stress-state diagram and the CT segment workbench.
+  const inputs = useStressInputs();
+  const { activeReel, seed, depth, setDepth, p_i, setPi, p_o, setPo, F_axial, setF,
+    manual, setManual, pipe, problems, notes } = inputs;
   const u = useUnits();
-  const [depth, setDepth] = useState(seed.depthFt ?? currentDepth ?? 0);
-  const [p_i, setPi] = useState(seed.telemetry?.internalPress ?? 5000);
-  const [p_o, setPo] = useState(seed.telemetry?.annulusPress ?? 0);
-  const [F_axial, setF] = useState(seed.telemetry?.axial_force_lbf ?? 0);
   const [muted, setMuted] = useState(() => {
     try { return localStorage.getItem("coilaegis_vm_muted") === "1"; } catch { return false; }
   });
   const nearLimitRef = useRef(false);
 
-  useEffect(() => { setCurrentDepth(depth); }, [depth, setCurrentDepth]);
-
-  const seg = useMemo(() => intervalAt(activeReel, depth) || { od_in: 2.0, wt_in: 0.175, smys_psi: 90000 }, [activeReel, depth]);
-
   const dp = num(p_i) - num(p_o);
-  const stress = useMemo(() => triaxialVonMises({
-    OD: seg.od_in, WT: seg.wt_in, p_i: num(p_i), p_o: num(p_o), F_axial: num(F_axial), smys: seg.smys_psi,
-  }), [seg, p_i, p_o, F_axial]);
+  const stress = useMemo(() => (pipe ? triaxialVonMises({
+    OD: pipe.od_in, WT: pipe.wt_in, p_i: num(p_i), p_o: num(p_o), F_axial: num(F_axial), smys: pipe.smys_psi,
+  }) : null), [pipe, p_i, p_o, F_axial]);
 
-  const env80  = useMemo(() => vmEnvelope({ OD: seg.od_in, WT: seg.wt_in, smys: seg.smys_psi, p_o: num(p_o), utilization_target: 1.0 }),  [seg, p_o]);
-  const env100 = useMemo(() => vmEnvelope({ OD: seg.od_in, WT: seg.wt_in, smys: seg.smys_psi, p_o: num(p_o), utilization_target: 1.25 }), [seg, p_o]);
+  const env80  = useMemo(() => (pipe ? vmEnvelope({ OD: pipe.od_in, WT: pipe.wt_in, smys: pipe.smys_psi, p_o: num(p_o), utilization_target: 1.0 }) : []),  [pipe, p_o]);
+  const env100 = useMemo(() => (pipe ? vmEnvelope({ OD: pipe.od_in, WT: pipe.wt_in, smys: pipe.smys_psi, p_o: num(p_o), utilization_target: 1.25 }) : []), [pipe, p_o]);
 
   // Compute plot ranges from envelope — symmetric around origin for a proper egg
   const { xMin, xMax, yMin, yMax } = useMemo(() => {
@@ -86,19 +89,9 @@ export default function VonMisesPage() {
     }
   }, [alert, muted]);
 
-  // Nice tick marks
-  const xTicks = useMemo(() => {
-    const step = Math.pow(10, Math.floor(Math.log10(xMax))) / 2;
-    const ticks = [];
-    for (let v = Math.ceil(xMin / step) * step; v <= xMax; v += step) ticks.push(v);
-    return ticks;
-  }, [xMin, xMax]);
-  const yTicks = useMemo(() => {
-    const step = Math.pow(10, Math.floor(Math.log10(yMax))) / 2;
-    const ticks = [];
-    for (let v = Math.ceil(yMin / step) * step; v <= yMax; v += step) ticks.push(v);
-    return ticks;
-  }, [yMin, yMax]);
+  // Nice tick marks, chosen in the user's units (psi/lbf or MPa/kN) and plotted in canonical units.
+  const xTicks = niceTicks(Math.abs(u.from(xMax, "pressure")));
+  const yTicks = niceTicks(Math.abs(u.from(yMax, "force")));
 
   return (
     <div className="min-h-screen ca-console-shell relative">
@@ -123,10 +116,41 @@ export default function VonMisesPage() {
       } />
       <div className="max-w-6xl mx-auto p-2 space-y-2">
         {!activeReel && (
-          <div className="bg-[#FFF3CD] text-[#856404] text-[11px] rounded p-2 border border-[#FFE69C]">
-            No active reel — using default 2" QT-900. Set one in <b>Reels</b> for your actual string.
+          <div className="bg-[#FFF3CD] text-[#856404] text-[11px] rounded p-2 border border-[#FFE69C] space-y-1" data-testid="vm-manual-pipe">
+            <p>No active reel. No default pipe is assumed: enter the pipe here or set an active reel in <b>Reels</b>.</p>
+            <div className="grid gap-2 sm:grid-cols-4">
+              <label className="flex flex-col"><span className="font-bold text-[10px] uppercase">OD ({u.label("od")})</span>
+                <UnitNumberInput data-testid="vm-manual-od" dim="od" value={manual.od_in}
+                  onChange={(v) => setManual((m) => ({ ...m, od_in: v }))} className="border rounded px-1.5 py-0.5 bg-white" />
+              </label>
+              <label className="flex flex-col"><span className="font-bold text-[10px] uppercase">Wall ({u.label("wt")})</span>
+                <UnitNumberInput data-testid="vm-manual-wt" dim="wt" value={manual.wt_in}
+                  onChange={(v) => setManual((m) => ({ ...m, wt_in: v }))} className="border rounded px-1.5 py-0.5 bg-white" />
+              </label>
+              <label className="flex flex-col"><span className="font-bold text-[10px] uppercase">Grade</span>
+                <select data-testid="vm-manual-grade" value={manual.grade}
+                  onChange={(e) => setManual((m) => ({ ...m, grade: e.target.value }))} className="border rounded px-1 py-0.5 bg-white">
+                  <option value="">Select…</option>
+                  {Object.keys(GRADE_SMYS).map((g) => <option key={g} value={g}>{g}</option>)}
+                  <option value="Other">Other (enter SMYS)</option>
+                </select>
+              </label>
+              <label className="flex flex-col"><span className="font-bold text-[10px] uppercase">SMYS ({u.label("stress")})</span>
+                <UnitNumberInput data-testid="vm-manual-smys" dim="stress" value={manual.smys_psi}
+                  placeholder={GRADE_SMYS[manual.grade] ? `${u.fmt(GRADE_SMYS[manual.grade], "stress", { digits: 0 })} from grade` : "required"}
+                  onChange={(v) => setManual((m) => ({ ...m, smys_psi: v }))} className="border rounded px-1.5 py-0.5 bg-white" />
+              </label>
+            </div>
           </div>
         )}
+        {problems.length > 0 && (
+          <ul className="bg-[#F8D7DA] text-[#842029] text-[11px] rounded p-2 border border-[#F5C2C7] list-disc pl-5" data-testid="vm-pipe-problems">
+            {problems.map((p) => <li key={p}>{p}</li>)}
+          </ul>
+        )}
+        {notes.map((n) => (
+          <p key={n} className="text-[10px] text-[#856404]" data-testid="vm-pipe-note">{n}</p>
+        ))}
 
         {/* Combined input + metric strip */}
         <div className="bg-white border border-[#D4D4D4] rounded-lg p-2">
@@ -161,15 +185,17 @@ export default function VonMisesPage() {
             </div>
             <div className={`flex flex-col rounded px-1.5 py-0.5 ${alert ? "bg-[#F8D7DA]" : warn ? "bg-[#FFF3CD]" : "bg-[#FFF7EF]"}`}>
               <span className="font-bold text-[9px] uppercase text-[#595959]">% 80% SMYS</span>
-              <span className="font-bold tabular-nums text-[12px]" data-testid="vm-util">{(util * 100).toFixed(1)}%</span>
+              <span className="font-bold tabular-nums text-[12px]" data-testid="vm-util">{stress ? `${(util * 100).toFixed(1)}%` : "—"}</span>
             </div>
             <div className="flex flex-col">
               <span className="font-bold text-[9px] uppercase text-[#595959]">Δp · σh · σa</span>
-              <span className="tabular-nums text-[11px]">{u.fmt(dp, "pressure", { digits: u.isMetric ? 1 : 0, suffix: false })} · {u.fmt(stress?.sigma_h || 0, "stress", { digits: 0, suffix: false })} · {u.fmt(stress?.sigma_a || 0, "stress", { digits: 0, suffix: false })}</span>
+              <span className="tabular-nums text-[11px]">{u.fmt(dp, "pressure", { digits: u.isMetric ? 1 : 0, suffix: false })} · {u.fmt(stress?.sigma_h, "stress", { digits: 0, suffix: false })} · {u.fmt(stress?.sigma_a, "stress", { digits: 0, suffix: false })}</span>
             </div>
             <div className="flex flex-col">
               <span className="font-bold text-[9px] uppercase text-[#595959]">Pipe</span>
-              <span className="text-[11px]">OD {u.fmt(seg.od_in, "od", { digits: u.isMetric ? 1 : 3 })} · WT {u.fmt(seg.wt_in, "wt", { digits: u.isMetric ? 2 : 3 })} · {seg.grade || "QT-900"}</span>
+              <span className="text-[11px]" data-testid="vm-pipe">{pipe
+                ? <>OD {u.fmt(pipe.od_in, "od", { digits: u.isMetric ? 1 : 3 })} · WT {u.fmt(pipe.wt_in, "wt", { digits: u.isMetric ? 2 : 3 })} · {pipe.grade || "grade n/a"} · SMYS {u.fmt(pipe.smys_psi, "stress", { digits: 0 })}</>
+                : "not set"}</span>
             </div>
           </div>
           {alert && (
@@ -178,26 +204,29 @@ export default function VonMisesPage() {
         </div>
 
         <EngineeringDisclaimer />
-        <CTSegmentStressWorkbench />
+        <CTSegmentStressWorkbench inputs={inputs} />
         <StressStateDiagram
           stress={stress}
           formatStress={(value) => u.fmt(value, "stress", { digits: 1 })}
         />
 
         <div className="bg-white border border-[#D4D4D4] rounded-lg p-1">
+          {!pipe ? (
+            <p className="text-[11px] text-[#595959] p-3" data-testid="vm-egg-empty">The envelope is drawn once the pipe OD, wall and SMYS are known.</p>
+          ) : (
           <svg data-testid="vm-egg-svg" viewBox={`0 0 ${W} ${H}`} className="w-full h-auto">
             <rect x={PAD} y={PAD} width={W - 2 * PAD} height={H - 2 * PAD} fill="#FAFAFA" stroke="#E5E5E5" />
             {/* grid */}
             {xTicks.map((t, i) => (
               <g key={`x${i}`}>
-                <line x1={toSvg(t, 0).x} y1={PAD} x2={toSvg(t, 0).x} y2={H - PAD} stroke="#EDEDED" />
-                <text x={toSvg(t, 0).x} y={H - PAD + 12} textAnchor="middle" fontSize="9" fill="#8B8B8B">{t.toFixed(0)}</text>
+                <line x1={toSvg(u.to(t, "pressure"), 0).x} y1={PAD} x2={toSvg(u.to(t, "pressure"), 0).x} y2={H - PAD} stroke="#EDEDED" />
+                <text x={toSvg(u.to(t, "pressure"), 0).x} y={H - PAD + 12} textAnchor="middle" fontSize="9" fill="#8B8B8B">{tickLabel(t)}</text>
               </g>
             ))}
             {yTicks.map((t, i) => (
               <g key={`y${i}`}>
-                <line x1={PAD} y1={toSvg(0, t).y} x2={W - PAD} y2={toSvg(0, t).y} stroke="#EDEDED" />
-                <text x={PAD - 4} y={toSvg(0, t).y + 3} textAnchor="end" fontSize="9" fill="#8B8B8B">{t >= 1000 ? (t / 1000).toFixed(0) + "k" : t.toFixed(0)}</text>
+                <line x1={PAD} y1={toSvg(0, u.to(t, "force")).y} x2={W - PAD} y2={toSvg(0, u.to(t, "force")).y} stroke="#EDEDED" />
+                <text x={PAD - 4} y={toSvg(0, u.to(t, "force")).y + 3} textAnchor="end" fontSize="9" fill="#8B8B8B">{tickLabel(t)}</text>
               </g>
             ))}
             {/* envelopes */}
@@ -209,11 +238,12 @@ export default function VonMisesPage() {
             {/* operating point */}
             <circle cx={op.x} cy={op.y} r="7" fill={alert ? "#C00000" : warn ? "#C36600" : "#C44A08"} stroke="#fff" strokeWidth="2" />
             {/* labels */}
-            <text x={W / 2} y={H - 4} textAnchor="middle" fontSize="10" fill="#595959">Δp (psi) · burst (+) → ← (−) collapse</text>
-            <text x={10} y={H / 2} transform={`rotate(-90 10 ${H / 2})`} textAnchor="middle" fontSize="10" fill="#595959">F axial (lbf) · tension ↑ / compression ↓</text>
+            <text x={W / 2} y={H - 4} textAnchor="middle" fontSize="10" fill="#595959">Δp ({u.label("pressure")}) · burst (+) → ← (−) collapse</text>
+            <text x={10} y={H / 2} transform={`rotate(-90 10 ${H / 2})`} textAnchor="middle" fontSize="10" fill="#595959">F axial ({u.label("force")}) · tension ↑ / compression ↓</text>
             <text x={W - PAD} y={PAD - 4} textAnchor="end" fontSize="10" fill="#FF6B1A">80% SMYS limit</text>
             <text x={W - PAD} y={PAD + 10} textAnchor="end" fontSize="10" fill="#8B0000">100% SMYS yield</text>
           </svg>
+          )}
         </div>
       </div>
       </div>
