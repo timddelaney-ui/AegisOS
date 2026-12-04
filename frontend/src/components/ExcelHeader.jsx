@@ -60,8 +60,8 @@ const AppHeader = () => {
         <button
           data-testid="brand-home"
           onClick={() => navigate("/hub")}
+          title="Home"
           className="flex items-center gap-2 min-w-0 hover:opacity-90 transition-opacity"
-          aria-label="CoilAegis home"
         >
           <CoilAegisLogo size={26} variant="full" tone="light" />
           {isPro && isPaid && (

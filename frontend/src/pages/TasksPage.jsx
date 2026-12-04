@@ -63,8 +63,8 @@ export default function TasksPage() {
             <h3 className="font-bold text-sm mb-2 flex items-center gap-1"><Plus className="w-4 h-4" /> Add Task (Supervisor)</h3>
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
               <input data-testid="task-title" placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} className="border rounded px-2 py-1 sm:col-span-2" />
-              <input placeholder="Detail (optional)" value={detail} onChange={(e) => setDetail(e.target.value)} className="border rounded px-2 py-1" />
-              <select data-testid="task-assignee" value={assignee} onChange={(e) => setAssignee(e.target.value)} className="border rounded px-2 py-1">
+              <input aria-label="Task detail" placeholder="Detail (optional)" value={detail} onChange={(e) => setDetail(e.target.value)} className="border rounded px-2 py-1" />
+              <select data-testid="task-assignee" aria-label="Assign to" value={assignee} onChange={(e) => setAssignee(e.target.value)} className="border rounded px-2 py-1">
                 <option value="">Unassigned</option>
                 {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.name || m.email}</option>)}
               </select>

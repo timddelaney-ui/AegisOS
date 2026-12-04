@@ -215,6 +215,7 @@ const DocumentsPage = () => {
         {hasTeam && canView(user, "company_docs_upload") && (
           <button
             data-testid="docs-upload-btn"
+            aria-label="Upload document"
             onClick={() => setUploadOpen(true)}
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#FF6B1A] text-white text-[11px] font-bold hover:bg-[#C44A08]"
           >

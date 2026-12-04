@@ -72,7 +72,7 @@ export default function AppShell() {
             <option value="new">New job</option>
           </select>
           <span className="job-rig-badge app-rig-desktop">{rigLabel(rigId)}</span>
-          <Link to="/sop" className="job-sop" aria-label="Emergency SOPs"><AlertOctagon size={18} aria-hidden="true" /> <span className="lg:hidden">SOP</span><span className="hidden lg:inline">Emergency SOPs</span></Link>
+          <Link to="/sop" className="job-sop"><AlertOctagon size={18} aria-hidden="true" /> <span className="lg:hidden"><span className="sr-only">Emergency </span>SOP</span><span className="hidden lg:inline">Emergency SOPs</span></Link>
           <CreateLinkButton variant="bar" testId="topbar-create-link" />
           <UserMenu onShowShortcuts={openHelp} />
         </header>

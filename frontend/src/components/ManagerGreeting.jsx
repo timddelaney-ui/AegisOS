@@ -71,8 +71,8 @@ const ManagerGreeting = () => {
             <div className="text-[10px] uppercase font-bold tracking-wider text-white/80">{roleTag} · signed in</div>
             <div className="text-sm font-bold">{quip.headline}</div>
           </div>
-          <button data-testid="manager-greeting-close" onClick={dismiss} className="text-white/80 hover:text-white p-1">
-            <X className="w-4 h-4" />
+          <button data-testid="manager-greeting-close" onClick={dismiss} aria-label="Close" className="flex min-h-11 min-w-11 items-center justify-center text-white hover:text-white">
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
         <div className="p-4 space-y-3">

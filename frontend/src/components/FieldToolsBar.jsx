@@ -65,9 +65,9 @@ export default function FieldToolsBar({ inline = false }) {
             </button>
           </div>
         )}
-        <button onClick={() => setOpen(!open)} data-testid="field-tools-toggle" aria-label="Field tools"
+        <button onClick={() => setOpen(!open)} data-testid="field-tools-toggle" aria-expanded={open} aria-label={`${online ? "ONLINE" : "OFFLINE"}${pending > 0 ? ` ${pending} unsynced` : ""}, field tools menu`}
           className={`flex items-center gap-1.5 px-3 py-2 rounded-full border-2 border-black text-xs font-bold shadow-lg ${online ? "bg-[#1B7F3B] text-white" : "bg-[#C00000] text-white"}`}>
-          {online ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
+          {online ? <Wifi className="w-4 h-4" aria-hidden="true" /> : <WifiOff className="w-4 h-4" aria-hidden="true" />}
           {online ? "ONLINE" : "OFFLINE"}
           {pending > 0 && <span className="bg-white text-black rounded-full px-2" data-testid="pending-count">{pending} unsynced</span>}
         </button>

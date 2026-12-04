@@ -162,7 +162,7 @@ export default function ReelsPage() {
               <FileDropzone onFiles={(files) => setFile(files[0])} className="rounded border border-dashed border-[#A3A3A3] p-2">
                 <div className="flex gap-2">
                   <input data-testid="upload-reel-name" placeholder="Reel name" value={uploadName} onChange={(e) => setUploadName(e.target.value)} className="border rounded px-2 py-1 text-xs flex-1" />
-                  <input data-testid="upload-reel-file" type="file" accept=".csv,.json,.txt" onChange={(e) => setFile(e.target.files?.[0] || null)} className="text-xs" />
+                  <input data-testid="upload-reel-file" aria-label="Reel data file (CSV, JSON or text)" type="file" accept=".csv,.json,.txt" onChange={(e) => setFile(e.target.files?.[0] || null)} className="text-xs" />
                   <button data-testid="upload-reel-submit" onClick={uploadFile} className="bg-[#0056B3] text-white px-2 py-1 text-xs font-bold rounded">Upload</button>
                 </div>
               </FileDropzone>

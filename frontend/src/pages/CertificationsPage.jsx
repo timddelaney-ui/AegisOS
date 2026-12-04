@@ -80,7 +80,7 @@ export default function CertificationsPage() {
           <div className="bg-white border border-[#D4D4D4] rounded-lg p-3">
             <h3 className="font-bold text-sm mb-2 flex items-center gap-1"><Plus className="w-4 h-4" /> Add Certification</h3>
             <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
-              <select data-testid="cert-category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="border rounded px-2 py-1">
+              <select data-testid="cert-category" aria-label="Certification category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="border rounded px-2 py-1">
                 {CATEGORIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
               <input placeholder="Issuing body" value={form.issuing_body} onChange={(e) => setForm({ ...form, issuing_body: e.target.value })} className="border rounded px-2 py-1" />

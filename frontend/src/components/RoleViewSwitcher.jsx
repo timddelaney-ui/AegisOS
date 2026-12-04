@@ -18,11 +18,11 @@ export default function RoleViewSwitcher() {
   };
   return (
     <span className="role-view-switcher" data-testid="role-view-switcher" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-      <label htmlFor="role-view-select" style={{ fontSize: 11 }}>Role view</label>
+      <label htmlFor="role-view-select" className="sr-only sm:not-sr-only" style={{ fontSize: 12 }}>Role view</label>
       <select id="role-view-select" aria-label="Test role view" value={active} onChange={change}>
         {TIERS.map((t) => <option key={t} value={t}>{TIER_LABEL[t]}</option>)}
       </select>
-      <span data-testid="active-role-badge" style={{ fontSize: 11, fontWeight: 700, padding: "2px 6px", borderRadius: 4, background: "#FF6B1A", color: "#fff" }}>{TIER_LABEL[active]}</span>
+      <span data-testid="active-role-badge" style={{ fontSize: 12, fontWeight: 700, padding: "2px 6px", borderRadius: 4, background: "#B94106", color: "#fff" }}>{TIER_LABEL[active]}</span>
     </span>
   );
 }

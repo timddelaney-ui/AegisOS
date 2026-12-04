@@ -208,18 +208,18 @@ export default function TimecardsPage() {
               const lineTotal = rate * (Number(a.hours) || 0);
               return (
                 <div key={a._rowId} data-testid={`shift-row-${i}`} className="grid grid-cols-12 gap-1 items-center text-xs">
-                  <select data-testid={`shift-paycode-${i}`} value={a.pay_code} onChange={(e) => updateActivity(i, "pay_code", e.target.value)} className="col-span-3 border rounded px-1 py-0.5">
+                  <select data-testid={`shift-paycode-${i}`} aria-label={`Pay code, line ${i + 1}`} value={a.pay_code} onChange={(e) => updateActivity(i, "pay_code", e.target.value)} className="col-span-3 border rounded px-1 py-0.5">
                     {payCodes.map((p) => <option key={p.code} value={p.code}>{p.label}{p.is_per_diem ? " (days)" : ""}</option>)}
                   </select>
-                  <input data-testid={`shift-hours-${i}`} type="number" step="0.25" min="0" value={a.hours}
+                  <input data-testid={`shift-hours-${i}`} aria-label={`Hours, line ${i + 1}`} type="number" step="0.25" min="0" value={a.hours}
                     onChange={(e) => updateActivity(i, "hours", e.target.value)}
                     className="col-span-1 border rounded px-1 py-0.5 text-right tabular-nums" />
                   <span className="col-span-1 text-right tabular-nums text-[#595959]">
                     ${rate.toFixed(2)}{pc?.is_per_diem ? "/d" : "/hr"}
                   </span>
                   <span className="col-span-1 text-right tabular-nums font-bold">${lineTotal.toFixed(2)}</span>
-                  <input value={a.description} placeholder="(optional)" onChange={(e) => updateActivity(i, "description", e.target.value)} className="col-span-5 border rounded px-1 py-0.5" />
-                  <button data-testid={`shift-remove-${i}`} onClick={() => removeActivity(i)} className="col-span-1 text-[#C00000] p-0.5 justify-self-end" aria-label="remove"><Trash2 className="w-3.5 h-3.5" /></button>
+                  <input value={a.description} aria-label={`Notes, line ${i + 1}`} placeholder="(optional)" onChange={(e) => updateActivity(i, "description", e.target.value)} className="col-span-5 border rounded px-1 py-0.5" />
+                  <button data-testid={`shift-remove-${i}`} onClick={() => removeActivity(i)} className="col-span-1 text-[#C00000] p-0.5 justify-self-end" aria-label={`Remove line ${i + 1}`}><Trash2 className="w-3.5 h-3.5" /></button>
                 </div>
               );
             })}
@@ -244,7 +244,7 @@ export default function TimecardsPage() {
                 <input data-testid="tc-date" value={quick.work_date} onChange={(e) => setQuick({ ...quick, work_date: e.target.value })} placeholder="YYYY-MM-DD" className="border rounded px-2 py-1" />
                 <input data-testid="tc-hours" type="number" step="0.25" value={quick.hours} onChange={(e) => setQuick({ ...quick, hours: e.target.value })} className="border rounded px-2 py-1" />
                 <input data-testid="tc-job" placeholder="Job #" value={quick.job_number} onChange={(e) => setQuick({ ...quick, job_number: e.target.value })} className="border rounded px-2 py-1" />
-                <select data-testid="tc-paycode" value={quick.pay_code} onChange={(e) => setQuick({ ...quick, pay_code: e.target.value })} className="border rounded px-2 py-1">
+                <select data-testid="tc-paycode" aria-label="Pay code" value={quick.pay_code} onChange={(e) => setQuick({ ...quick, pay_code: e.target.value })} className="border rounded px-2 py-1">
                   {payCodes.map((p) => <option key={p.code} value={p.code}>{p.label}{p.is_per_diem ? " (days)" : ""}</option>)}
                 </select>
                 <input data-testid="tc-desc" placeholder="Description" value={quick.description} onChange={(e) => setQuick({ ...quick, description: e.target.value })} className="border rounded px-2 py-1 sm:col-span-2" />
@@ -258,12 +258,12 @@ export default function TimecardsPage() {
         <div className="bg-white border border-[#D4D4D4] rounded-lg p-1.5 flex gap-2 items-center flex-wrap text-xs">
           <label>From <input value={startDate} onChange={(e) => setStartDate(e.target.value)} type="date" className="border rounded px-1 py-0.5 ml-1" /></label>
           <label>To <input value={endDate} onChange={(e) => setEndDate(e.target.value)} type="date" className="border rounded px-1 py-0.5 ml-1" /></label>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="border rounded px-1 py-0.5">
+          <select aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="border rounded px-1 py-0.5">
             <option value="">All statuses</option>
             {Object.keys(STATUS_COLOR).map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
           {canApproveSup && (
-            <select data-testid="tc-view-user" value={viewUserId} onChange={(e) => setViewUserId(e.target.value)} className="border rounded px-1 py-0.5">
+            <select data-testid="tc-view-user" aria-label="Show timecards for" value={viewUserId} onChange={(e) => setViewUserId(e.target.value)} className="border rounded px-1 py-0.5">
               <option value="">All crew</option>
               {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.name || m.email}</option>)}
             </select>

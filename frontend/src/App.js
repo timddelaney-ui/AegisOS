@@ -45,6 +45,7 @@ import TierTutorial, { useTierTutorial } from "./components/TierTutorial";
 import { UpgradeModal, TierProtectedRoute } from "./components/TierGate";
 import AdminTierSwitcher from "./components/AdminTierSwitcher";
 import ManagerGreeting from "./components/ManagerGreeting";
+import ModalA11y from "./components/shell/ModalA11y";
 import RedeemDialog from "./components/RedeemDialog";
 import NotificationCenter from "./components/NotificationCenter";
 import TrainingModeBanner from "./components/TrainingModeBanner";
@@ -155,6 +156,7 @@ const AppRouter = () => {
       <AdvisoryFooter />
       <AdvisoryModal />
       <ManagerGreeting />
+      <ModalA11y />
       <RedeemDialog />
       <InstallAppPrompt />
       <NotificationCenter />

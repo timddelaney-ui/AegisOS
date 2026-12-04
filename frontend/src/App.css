@@ -249,3 +249,10 @@ input[type="number"] {
   .job-legacy-screen [class*="bg-"] { background: white; }
 }
 @media print { .job-shell-header, .job-bottom-nav, .app-sidebar { display: none; } .job-shell { display: block; padding: 0; } }
+
+/* Gauge alarm state: border + flag text + icon, never colour alone. */
+.job-gauge-flag { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; font-weight: 800; letter-spacing: .04em; }
+.job-gauge-warning { border-color: #fcd34d; border-width: 2px; }
+.job-gauge-warning .job-gauge-flag { color: #fde68a; }
+.job-gauge-critical { border-color: #fda4af; border-width: 3px; }
+.job-gauge-critical .job-gauge-flag { color: #fecdd3; }

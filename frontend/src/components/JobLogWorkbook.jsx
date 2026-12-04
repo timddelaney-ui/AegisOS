@@ -203,7 +203,7 @@ function OperationsLog({ signals }) {
         <button type="button" className={btn} onClick={() => addRow(blankRow(by))}>+ Add Row</button>
         <button type="button" className={btn} onClick={stamp}>Stamp Live Telemetry</button>
       </div>
-      <div className="overflow-auto max-h-[360px] border border-[#475569] rounded" ref={gridRef}>
+      <div className="overflow-auto max-h-[360px] border border-[#475569] rounded" ref={gridRef} tabIndex={0} role="region" aria-label="Operations log grid">
         <table className="min-w-full border-collapse" data-testid="ops-log-grid">
           <thead>
             <tr>{COLUMNS.map((c) => <th key={c.key} className="sticky top-0 z-10 bg-[#1E293B] text-slate-200 text-xs text-left px-2 py-1.5 border border-[#475569]">{c.label}{c.dim ? ` (${units.label(c.dim)})` : ""}</th>)}<th className="sticky top-0 z-10 bg-[#1E293B] text-xs px-2 border border-[#475569]">Sync</th><th className="sticky top-0 z-10 bg-[#1E293B] text-xs px-2 border border-[#475569]">Action</th></tr>

@@ -1,5 +1,6 @@
 import React, { memo, useState } from "react";
 import { Link } from "react-router-dom";
+import { AlertOctagon, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useOperatorTelemetry } from "../context/OperatorTelemetryContext";
 import { useJobActions, useJobMode } from "../context/ActiveJobContext";
 import { useOperatorUnits } from "../components/operator/useOperatorUnits";
@@ -40,16 +41,23 @@ const LiveReadouts = memo(function LiveReadouts() {
   const points = samples.map((value, i) => `${i * 300 / Math.max(samples.length - 1, 1)},${75 - (value - min) / span * 65}`).join(" ");
   const warnings = cockpitChannels.filter((item) => item.warn && telemetry?.[item.key] >= item.warn);
   const critical = warnings.some((item) => item.crit && telemetry[item.key] >= item.crit);
+  const stateOf = (item) => {
+    const value = telemetry?.[item.key];
+    if (!item.warn || !Number.isFinite(value)) return undefined;
+    if (item.crit && value >= item.crit) return "critical";
+    return value >= item.warn ? "warning" : undefined;
+  };
+  const AlarmIcon = critical ? AlertOctagon : warnings.length ? AlertTriangle : CheckCircle2;
   return (
     <>
       <div className={`job-alarm ${critical ? "critical" : warnings.length ? "warning" : ""}`} role="status">
-        <strong>{critical ? "CRITICAL" : warnings.length ? "WARNING" : "No threshold excursions"}</strong>
+        <strong className="flex items-center gap-2"><AlarmIcon size={18} aria-hidden="true" />{critical ? "CRITICAL" : warnings.length ? "WARNING" : "No threshold excursions"}</strong>
         <span>{warnings.map((item) => item.title).join(", ") || "Advisory channel limits"} / {sourceLabel}</span>
       </div>
       <div className="job-live-grid">
         {cockpitChannels.map((item) => <button key={item.key} className="job-gauge-select" aria-pressed={selectedKey === item.key} onClick={() => setSelectedKey(item.key)}>
           <JobGauge title={item.title} value={telemetry ? units.show(telemetry[item.key], item.dim, item.dim === "pct" ? 1 : undefined) : "--"}
-            unit={units.label(item.dim)} source={sourceFor?.(item.key) || sourceLabel} testId={`live-${item.key}`} />
+            unit={units.label(item.dim)} source={sourceFor?.(item.key) || sourceLabel} testId={`live-${item.key}`} state={stateOf(item)} />
         </button>)}
       </div>
       <section className="job-card">
