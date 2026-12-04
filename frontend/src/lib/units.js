@@ -59,6 +59,11 @@ const CONV = {
     imperial: { label: "in",  from: (v) => v,                 to: (v) => v },
     metric:   { label: "mm",  from: (v) => v * K.MM_PER_IN,   to: (v) => v * K.IN_PER_MM },
   },
+  bend_radius: {
+    // Reel / gooseneck / arch bend radius: inches in the field, metres in Metric.
+    imperial: { label: "in",  from: (v) => v,                 to: (v) => v },
+    metric:   { label: "m",   from: (v) => v * K.MM_PER_IN / 1000, to: (v) => v * 1000 * K.IN_PER_MM },
+  },
   force: {
     imperial: { label: "lbf", from: (v) => v,                 to: (v) => v },
     metric:   { label: "kN",  from: (v) => v * K.N_PER_LBF / 1000, to: (v) => v * K.LBF_PER_N * 1000 },

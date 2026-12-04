@@ -1,67 +1,87 @@
-// Surface-element stress for a CT segment bent over a guide arch.
-// All inputs/outputs are SI (MPa, kN, m, mm) — callers convert via lib/units.js.
-//   hoop            = p · r_i / t                    (thin-wall, ID basis)
-//   pressure axial  = p · A_i / A_steel              (closed-end load)
-//   tension axial   = F / A_steel
-//   bending         = ± E · r_o / R
-//   max axial       = pressure + tension + |bending|
-// Von Mises uses the plane-stress surface state (σ_r = 0).
+// Outer-fibre stress state of a CT segment, with the bend checked as STRAIN.
+//
+// Inputs are canonical IMPERIAL (in, psi, lbf) — the same state the Von Mises egg uses
+// (hooks/useStressInputs.js), so both panels always show one set of inputs. There is no
+// default pipe: OD, wall, SMYS and E must be supplied or the function returns null.
+//
+//   Lamé at the outer fibre (where bending strain is largest):
+//     σ_h(r_o) = [2·p_i·r_i² − p_o·(r_o² + r_i²)] / (r_o² − r_i²)
+//     σ_r(r_o) = −p_o
+//   axial           σ_a = F / A_steel      (F = true wall force, the egg's "F axial")
+//   bending strain  ε_b = r_o / R          (geometry only; R to the pipe centreline)
+//   yield strain    ε_y = SMYS / E
+//   ε_b ≤ ε_y → elastic: σ_b = ±E·ε_b, Von Mises at both fibres, governing fibre reported.
+//   ε_b > ε_y → PLASTIC: ±E·r_o/R is not valid (on a reel it gives several times SMYS).
+//               No elastic stress is reported; the bend is a plastic strain cycle that
+//               CT Fatigue counts per section.
 
-export const CT90_SEGMENT = Object.freeze({
-  od_mm: 50.8,
-  wt_mm: 4.0,
-  youngs_mpa: 200000,
-  smys_mpa: 620.5, // 90 ksi
-});
+const num = (v) => (v === null || v === undefined || v === "" ? NaN : Number(v));
 
-const num = (v, fallback = 0) => (Number.isFinite(Number(v)) ? Number(v) : fallback);
-
-export function segmentStress({
-  pressure_mpa,
-  tension_kn,
-  bend_radius_m,
-  od_mm = CT90_SEGMENT.od_mm,
-  wt_mm = CT90_SEGMENT.wt_mm,
-  youngs_mpa = CT90_SEGMENT.youngs_mpa,
-  smys_mpa = CT90_SEGMENT.smys_mpa,
-} = {}) {
-  const p = Math.max(0, num(pressure_mpa));
-  const tension = num(tension_kn);
-  const od = num(od_mm);
-  const wt = num(wt_mm);
+function tube(od_in, wt_in) {
+  const od = num(od_in);
+  const wt = num(wt_in);
+  if (!(od > 0) || !(wt > 0) || !(2 * wt < od)) return null;
   const r_o = od / 2;
   const r_i = r_o - wt;
-  if (!(od > 0) || !(wt > 0) || r_i <= 0) return null;
-  const smys = num(smys_mpa);
-  if (!(smys > 0)) return null;
+  return { r_o, r_i, area: Math.PI * (r_o * r_o - r_i * r_i) };
+}
 
-  const area_steel = Math.PI * (r_o * r_o - r_i * r_i); // mm²
-  const area_bore = Math.PI * r_i * r_i;
-  const R = num(bend_radius_m);
-  // R <= 0 or non-finite means "straight": no bending contribution.
-  const bending = R > 0 ? (num(youngs_mpa) * r_o) / (R * 1000) : 0;
+const vonMises = (h, r, a) => Math.sqrt(0.5 * ((h - r) ** 2 + (r - a) ** 2 + (a - h) ** 2));
 
-  const hoop = (p * r_i) / wt;
-  const pressure_axial = (p * area_bore) / area_steel;
-  const tension_axial = (tension * 1000) / area_steel;
-  const axialCenter = pressure_axial + tension_axial;
-  const max_axial = axialCenter + Math.abs(bending);
-  const axialFibers = [axialCenter + bending, axialCenter - bending];
-  const vmAtAxial = (axial) => Math.sqrt(0.5 * ((hoop - axial) ** 2 + axial ** 2 + hoop ** 2));
-  const governing_axial = axialFibers.reduce((governing, axial) => (
-    vmAtAxial(axial) > vmAtAxial(governing) ? axial : governing
-  ));
-  const vm = vmAtAxial(governing_axial);
+/** Internal pressure (psi) at which the inner-wall Lamé Von Mises stress reaches SMYS
+ *  with no axial load or external pressure — the same model as the Von Mises egg. */
+export function yieldPressurePsi({ od_in, wt_in, smys_psi }) {
+  const t = tube(od_in, wt_in);
+  const smys = num(smys_psi);
+  if (!t || !(smys > 0)) return null;
+  const k = (t.r_i ** 2 + t.r_o ** 2) / (t.r_o ** 2 - t.r_i ** 2);
+  return smys / Math.sqrt(0.5 * ((k + 1) ** 2 + 1 + k ** 2));
+}
 
-  return {
-    hoop,
-    bending,
-    pressure_axial,
-    tension_axial,
-    max_axial,
-    governing_axial,
-    von_mises: vm,
-    yield_pct: (vm / smys) * 100,
-    smys_mpa: smys,
+/** Axial load (lbf) that brings the plain pipe wall to SMYS. */
+export function yieldLoadLbf({ od_in, wt_in, smys_psi }) {
+  const t = tube(od_in, wt_in);
+  const smys = num(smys_psi);
+  return t && smys > 0 ? smys * t.area : null;
+}
+
+export function segmentStress({
+  od_in, wt_in, smys_psi, youngs_psi,
+  p_i_psi = 0, p_o_psi = 0, axial_lbf = 0, bend_radius_in = null,
+} = {}) {
+  const t = tube(od_in, wt_in);
+  const smys = num(smys_psi);
+  const E = num(youngs_psi);
+  if (!t || !(smys > 0) || !(E > 0)) return null;
+  const fin = (v) => (Number.isFinite(num(v)) ? num(v) : 0);
+  const pi = Math.max(0, fin(p_i_psi));
+  const po = Math.max(0, fin(p_o_psi));
+  const { r_o, r_i, area } = t;
+
+  const hoop = (2 * pi * r_i * r_i - po * (r_o * r_o + r_i * r_i)) / (r_o * r_o - r_i * r_i);
+  const radial = po > 0 ? -po : 0; // avoid -0, which Intl formats as "-0"
+  const axial = fin(axial_lbf) / area;
+
+  const R = num(bend_radius_in);
+  const bent = Number.isFinite(R) && R > 0;
+  const bending_strain = bent ? r_o / R : 0;
+  const yield_strain = smys / E;
+  const strain_ratio = bending_strain / yield_strain;
+  const plastic = bending_strain > yield_strain;
+
+  const base = {
+    hoop, radial, axial, area_in2: area,
+    bending_strain, yield_strain, strain_ratio, plastic, bent,
+    yield_pressure_psi: yieldPressurePsi({ od_in, wt_in, smys_psi: smys }),
+    yield_load_lbf: smys * area,
+    smys_psi: smys, youngs_psi: E,
   };
+  if (plastic) {
+    return { ...base, bending: null, governing_axial: null, von_mises: null, yield_pct: null };
+  }
+  const bending = E * bending_strain;
+  const fibres = [axial + bending, axial - bending];
+  const governing_axial = fibres.reduce((g, a) => (vonMises(hoop, radial, a) > vonMises(hoop, radial, g) ? a : g));
+  const vm = vonMises(hoop, radial, governing_axial);
+  return { ...base, bending, governing_axial, von_mises: vm, yield_pct: (vm / smys) * 100 };
 }

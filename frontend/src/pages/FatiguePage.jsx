@@ -108,10 +108,13 @@ export default function FatiguePage() {
   const stringFt = useMemo(() => (nodes.length - 1) * spacing, [nodes, spacing]);
 
   // Injector-skate ovality + fatigue scaling (local client-side preview — Phase 2 pathway).
-  const seg = useMemo(() => intervalAt(activeReel, depth) || { od_in: 2.0, wt_in: 0.175 }, [activeReel, depth]);
-  const skate = useMemo(() => injectorSkateMechanics({
-    skate_pressure_psi: pressureErr ? 0 : pressureParsed.value, OD: seg.od_in, WT: seg.wt_in,
-  }), [pressureErr, pressureParsed.value, seg.od_in, seg.wt_in]);
+  // No default pipe: without a reel interval (OD + wall) the preview is not computed.
+  const seg = useMemo(() => intervalAt(activeReel, depth), [activeReel, depth]);
+  const segOd = Number(seg?.od_in) > 0 ? Number(seg.od_in) : null;
+  const segWt = Number(seg?.wt_in) > 0 && 2 * Number(seg.wt_in) < Number(seg?.od_in) ? Number(seg.wt_in) : null;
+  const skate = useMemo(() => (segOd && segWt ? injectorSkateMechanics({
+    skate_pressure_psi: pressureErr ? 0 : pressureParsed.value, OD: segOd, WT: segWt,
+  }) : null), [pressureErr, pressureParsed.value, segOd, segWt]);
 
   return (
     <div className="job-legacy-screen bg-[#F3F3F3]">
@@ -187,7 +190,7 @@ export default function FatiguePage() {
         {/* Injector-skate ovality + fatigue scaling (clean-room public mechanics) */}
         <div
           data-testid="skate-panel"
-          className={`rounded-lg border p-3 ${skate.over_recommended ? "bg-[#FFF3CD] border-[#FFE69C]" : "bg-white border-[#D4D4D4]"}`}
+          className={`rounded-lg border p-3 ${skate?.over_recommended ? "bg-[#FFF3CD] border-[#FFE69C]" : "bg-white border-[#D4D4D4]"}`}
         >
           <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
             <h3 className="font-bold text-sm flex items-center gap-1.5">
@@ -195,9 +198,14 @@ export default function FatiguePage() {
               Injector Skate · Ovality + Fatigue Scaling
             </h3>
             <span className="text-[10px] text-[#595959]">
-              Recommended cap {DEFAULT_SKATE.recommended_max_psi} psi · pipe {seg.od_in}" × {seg.wt_in}"
+              Recommended cap {DEFAULT_SKATE.recommended_max_psi} psi · pipe {skate ? `${segOd}" × ${segWt}"` : "not set"}
             </span>
           </div>
+          {!skate ? (
+            <p className="text-[11px] text-[#856404]" data-testid="skate-no-pipe">
+              Set an active reel with OD and wall thickness at this depth to preview skate ovality. No default pipe is assumed.
+            </p>
+          ) : (<>
           <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-[11px]">
             <div className="flex flex-col">
               <span className="font-bold text-[9px] uppercase text-[#595959]">Skate psi</span>
@@ -230,6 +238,7 @@ export default function FatiguePage() {
               Skate pressure {Math.round(skate.skate_pressure_psi)} psi exceeds the {DEFAULT_SKATE.recommended_max_psi} psi anti-slip cap — cycle damage scaled by {skate.fatigue_scale.toFixed(2)}×.
             </p>
           )}
+          </>)}
           <p className="text-[10px] text-[#8A8A8A] mt-1 italic">
             Clean-room public mechanics (Timoshenko ring deflection + Peterson K<sub>t</sub>). Advisory only.
           </p>

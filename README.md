@@ -141,6 +141,18 @@ The repository includes operational coverage for:
 - Von Mises stress envelope checks
 - historical sync / latency payload assessments
 
+## CT fatigue tracking (UNVALIDATED)
+
+**CT Fatigue · Job Import** (`/ct-fatigue`, Field Pilot) imports DAQ CSV exports with saved
+column and unit mappings and QC flags (gaps, spikes, duplicates, out-of-order rows, missing values).
+It blocks re-imports of the same job. From a confirmed String Setup, it counts reel and gooseneck
+bend/straighten events per section, with pressure at each event. Cumulative damage per section
+uses a swappable plastic-strain model whose coefficients the user supplies with a source. Jobs can
+be undone and cuts keep their history. Simulated data is kept to sandbox reels. Results are
+**UNVALIDATED** estimates and the feature never controls equipment. See
+[docs/CT_FATIGUE.md](docs/CT_FATIGUE.md) and the synthetic sample
+[docs/samples/synthetic_ct_job.csv](docs/samples/synthetic_ct_job.csv).
+
 ## Wellbore viewer and optional teammates
 
 Wellbore & Plugs and the Operator screen share a mobile-friendly 3D viewer with

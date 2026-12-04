@@ -22,9 +22,13 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Install edge test dependencies
-        run: python -m pip install pytest==9.1.1 pytest-asyncio==1.5.0 pytest-xdist==3.8.0 -r backend/edge-requirements.txt mongomock-motor==0.0.36 pydantic pymongo motor pyyaml fastapi==0.137.0 httpx python-multipart
+        run: python -m pip install pytest==9.1.1 pytest-asyncio==1.5.0 pytest-xdist==3.8.0 -r backend/edge-requirements.txt mongomock-motor==0.0.36 pydantic pymongo motor pyyaml fastapi==0.137.0 httpx python-multipart numpy==2.4.6
       - name: Test durable edge outbox
         run: pytest -q backend/tests/test_edge_gateway.py backend/tests/test_liveops_broadcast.py backend/tests/test_field_hardening.py backend/tests/test_edge_consensus.py backend/tests/test_mqtt_ingest.py backend/tests/test_mqtt_liveops.py backend/tests/test_multitenant_rbac_audit.py backend/tests/test_personal_wellbore.py tests/edge
+      - name: Test CT fatigue import, bend counting and damage
+        run: pytest -q backend/tests/test_ct_fatigue_models.py backend/tests/test_ct_bending.py backend/tests/test_ct_job_import.py backend/tests/test_ct_fatigue_routes.py
+      - name: Check the synthetic CT sample matches its generator
+        run: python backend/scripts/generate_synthetic_ct_job.py --check
 
   frontend-test-build:
     runs-on: ubuntu-latest

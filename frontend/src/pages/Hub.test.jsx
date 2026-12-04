@@ -48,7 +48,7 @@ test.each([
   expect(html).toContain('data-testid="hub-schedule-tile"');
   const tiles = [...html.matchAll(/data-tile-id="([^"]+)"/g)].map((match) => match[1]);
   const expected = [
-    "live-ops", "daq", "security", "ctd-calculator", "reels", "stress", "fatigue", "wellbore",
+    "live-ops", "daq", "security", "ctd-calculator", "reels", "stress", "fatigue", "ct-fatigue", "wellbore",
     "certs", "tasks", "parts-orders", "timecards", "documents", "erp-template", "crew-contacts",
     "equipment", "schedule", "treatment", "emergency", "training", "redeem", "feedback",
   ];

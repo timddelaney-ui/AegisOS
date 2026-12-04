@@ -730,7 +730,7 @@ FLEET_PLAN_KEYS = {"aegis_fleet"}
 # Field Pilot exposes rig operations; Fleet-only paths remain management and
 # organization controls.
 PILOT_ONLY_PREFIXES = (
-    "/api/reels", "/api/fatigue", "/api/liveops", "/api/daq",
+    "/api/reels", "/api/fatigue", "/api/ct-fatigue", "/api/liveops", "/api/daq",
     "/api/treatments", "/api/plugs", "/api/surveys", "/api/rigs/status",
 )
 FLEET_ONLY_PREFIXES = (
@@ -5249,6 +5249,8 @@ api_router.include_router(_handover_routes.build_router(require_user=require_use
 api_router.include_router(_fatigue_routes.build_router(require_user=require_user))
 from routes import demo as _demo_routes  # noqa: E402
 api_router.include_router(_demo_routes.build_router(require_user=require_user, db=db, chain_audit=_chain_audit))
+from routes import ct_fatigue as _ct_fatigue_routes  # noqa: E402
+api_router.include_router(_ct_fatigue_routes.build_router(require_user=require_user, db=db, chain_audit=_chain_audit))
 api_router.include_router(_doc_routes.build_router(db=db, get_current_user=get_current_user, get_object=_get_object, is_admin=_is_admin))
 
 
@@ -5303,6 +5305,10 @@ async def _ensure_indexes():
         await db.team_items.create_index([("team_id", 1), ("kind", 1), ("rig_id", 1), ("created_at", -1)])
     except Exception as e:
         logger.warning("Index creation deferred: %s", e)
+    try:
+        await _ct_fatigue_routes.ensure_indexes(db)
+    except Exception as e:
+        logger.warning("CT fatigue index creation deferred: %s", e)
 
 
 @app.on_event("startup")

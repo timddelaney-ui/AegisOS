@@ -23,6 +23,7 @@ export const TOOL_REGISTRY = [
   tool("reels", "String & Reel Manager", "/reels", "engineering", Layers, { feature: "reels_mgmt", phases: ["plan", "rig-up", "handover"] }),
   tool("stress", "Triaxial / Von Mises Egg", "/stress", "engineering", Gauge, { feature: "von_mises", phases: ["plan", "run"] }),
   tool("fatigue", "Reel Fatigue Heatmap", "/fatigue", "engineering", Activity, { feature: "reel_fatigue", phases: ["plan", "run", "handover"] }),
+  tool("ct-fatigue", "CT Fatigue · Job Import", "/ct-fatigue", "engineering", FileSpreadsheet, { feature: "reel_fatigue", phases: ["plan", "run", "handover"] }),
   tool("wellbore", "3D Wellbore Viewer", "/wellbore", "engineering", Box, { quick: true, feature: "wellbore_3d", phases: ["plan", "rig-up", "run"] }),
   tool("daq", "DAQ Listeners", "/daq", "operations", Activity, { feature: "daq_ingest", roles: crewRoles, phases: ["rig-up", "run"], section: "live" }),
   tool("equipment", "Equipment & Assets", "/equipment", "operations", Wrench, { feature: "equipment_assets", roles: crewRoles, phases: ["plan", "rig-up", "handover"] }),

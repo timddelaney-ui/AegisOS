@@ -66,6 +66,7 @@ import { Analytics } from "@vercel/analytics/react";
 
 const Workbook = lazy(() => import("./pages/WorkbookPage"));
 const WellborePage = lazy(() => import("./pages/WellborePage"));
+const CTFatiguePage = lazy(() => import("./pages/CTFatiguePage"));
 const ScreenLoading = () => <div className="job-loading" role="status"><Loader2 className="animate-spin" /> Loading screen...</div>;
 
 const ProtectedRoute = ({ children, feature, view, sharedOnly = false }) => {
@@ -141,6 +142,7 @@ const AppRouter = () => {
         <Route path="/reels" element={<ProtectedRoute feature="reels_mgmt"><ReelsPage /></ProtectedRoute>} />
         <Route path="/stress" element={<ProtectedRoute feature="von_mises"><VonMisesPage /></ProtectedRoute>} />
         <Route path="/fatigue" element={<ProtectedRoute feature="reel_fatigue"><FatiguePage /></ProtectedRoute>} />
+        <Route path="/ct-fatigue" element={<ProtectedRoute feature="reel_fatigue"><CTFatiguePage /></ProtectedRoute>} />
         <Route path="/wellbore" element={<ProtectedRoute feature="wellbore_3d"><WellborePage /></ProtectedRoute>} />
         <Route path="/certs" element={<ProtectedRoute feature="certifications"><CertificationsPage /></ProtectedRoute>} />
         <Route path="/tasks" element={<ProtectedRoute feature="daily_tasks"><TasksPage /></ProtectedRoute>} />
