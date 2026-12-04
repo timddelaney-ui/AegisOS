@@ -270,6 +270,7 @@ const SheetContent = ({ sheetKey, unitSystem, onUnitChange, initialValues, hasTe
       <div className="flex justify-between items-center bg-white px-2.5 py-1.5 border border-[#D4D4D4] rounded">
         <span className="text-xs font-semibold text-[#555]">Unit System:</span>
         <select
+          aria-label="Unit system"
           value={unitSystem}
           onChange={(e) => onUnitChange(e.target.value)}
           className="bg-[#FAFAFA] border border-[#CCC] px-2 py-1 rounded-sm text-xs font-semibold outline-none focus:border-[#FF6B1A] focus:ring-2 focus:ring-[#FF6B1A]/10"
@@ -298,6 +299,7 @@ const SheetContent = ({ sheetKey, unitSystem, onUnitChange, initialValues, hasTe
                   value={values[idx] || ""}
                   onChange={(e) => handleInputChange(idx, e.target.value)}
                   data-testid={`sheet-input-${idx}`}
+                  aria-label={param}
                   aria-invalid={!!errors[idx]}
                   className={`w-full bg-[#FAFAFA] border border-[#CCC] px-2 py-2 rounded-sm text-[14px] font-semibold text-[#111] outline-none focus:border-[#FF6B1A] focus:bg-white focus:ring-2 focus:ring-[#FF6B1A]/10 ${errors[idx] ? "aegis-invalid" : ""}`}
                 />

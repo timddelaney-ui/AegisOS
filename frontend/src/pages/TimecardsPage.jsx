@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
 import { Phase1PageHeader } from "../components/Phase1Header";
+import ResponsiveTable from "../components/ResponsiveTable";
 import { useAuth, API } from "../context/AuthContext";
 import { isSupervisorOrHigher, isManagement, planRole } from "../lib/roles";
 import { Plus, Trash2, Send, CheckCircle2, XCircle, Download, Layers } from "lucide-react";
@@ -193,7 +194,7 @@ export default function TimecardsPage() {
           </div>
 
           <div className="space-y-1">
-            <div className="grid grid-cols-12 gap-1 text-[9px] font-bold uppercase text-[#595959] px-1">
+            <div className="hidden sm:grid grid-cols-12 gap-1 text-[9px] font-bold uppercase text-[#595959] px-1" aria-hidden="true">
               <span className="col-span-3">Activity (pay code)</span>
               <span className="col-span-1 text-right">Hours</span>
               <span className="col-span-1 text-right">Rate</span>
@@ -205,20 +206,31 @@ export default function TimecardsPage() {
               const rate = previewRate(a.pay_code);
               const pc = payCodeMap[a.pay_code];
               const lineTotal = rate * (Number(a.hours) || 0);
+              const miniLabel = "sm:hidden block text-[10px] font-bold uppercase text-[#595959] text-left";
               return (
-                <div key={a._rowId} data-testid={`shift-row-${i}`} className="grid grid-cols-12 gap-1 items-center text-xs">
-                  <select data-testid={`shift-paycode-${i}`} value={a.pay_code} onChange={(e) => updateActivity(i, "pay_code", e.target.value)} className="col-span-3 border rounded px-1 py-0.5">
+                <div key={a._rowId} data-testid={`shift-row-${i}`} className="grid grid-cols-6 sm:grid-cols-12 gap-1.5 sm:gap-1 items-end sm:items-center text-xs rounded-lg border border-[#E5E5E5] bg-[#FAFAFA] p-2 sm:border-0 sm:bg-transparent sm:p-0">
+                  <select data-testid={`shift-paycode-${i}`} aria-label={`Pay code, line ${i + 1}`} value={a.pay_code} onChange={(e) => updateActivity(i, "pay_code", e.target.value)} className="col-span-6 sm:col-span-3 border rounded px-1 py-1 sm:py-0.5 min-h-11 sm:min-h-0">
                     {payCodes.map((p) => <option key={p.code} value={p.code}>{p.label}{p.is_per_diem ? " (days)" : ""}</option>)}
                   </select>
-                  <input data-testid={`shift-hours-${i}`} type="number" step="0.25" min="0" value={a.hours}
-                    onChange={(e) => updateActivity(i, "hours", e.target.value)}
-                    className="col-span-1 border rounded px-1 py-0.5 text-right tabular-nums" />
-                  <span className="col-span-1 text-right tabular-nums text-[#595959]">
+                  <label className="col-span-2 sm:col-span-1 block">
+                    <span className={miniLabel}>Hours</span>
+                    <input data-testid={`shift-hours-${i}`} aria-label={`Hours, line ${i + 1}`} type="number" step="0.25" min="0" value={a.hours}
+                      onChange={(e) => updateActivity(i, "hours", e.target.value)}
+                      className="w-full border rounded px-1 py-1 sm:py-0.5 min-h-11 sm:min-h-0 text-right tabular-nums" />
+                  </label>
+                  <span className="col-span-2 sm:col-span-1 sm:text-right tabular-nums text-[#595959]">
+                    <span className={miniLabel}>Rate</span>
                     ${rate.toFixed(2)}{pc?.is_per_diem ? "/d" : "/hr"}
                   </span>
-                  <span className="col-span-1 text-right tabular-nums font-bold">${lineTotal.toFixed(2)}</span>
-                  <input value={a.description} placeholder="(optional)" onChange={(e) => updateActivity(i, "description", e.target.value)} className="col-span-5 border rounded px-1 py-0.5" />
-                  <button data-testid={`shift-remove-${i}`} onClick={() => removeActivity(i)} className="col-span-1 text-[#C00000] p-0.5 justify-self-end" aria-label="remove"><Trash2 className="w-3.5 h-3.5" /></button>
+                  <span className="col-span-2 sm:col-span-1 sm:text-right tabular-nums font-bold">
+                    <span className={miniLabel}>Line $</span>
+                    ${lineTotal.toFixed(2)}
+                  </span>
+                  <label className="col-span-5 sm:col-span-5 block">
+                    <span className={miniLabel}>Notes</span>
+                    <input value={a.description} aria-label={`Notes, line ${i + 1}`} placeholder="(optional)" onChange={(e) => updateActivity(i, "description", e.target.value)} className="w-full border rounded px-1 py-1 sm:py-0.5 min-h-11 sm:min-h-0" />
+                  </label>
+                  <button data-testid={`shift-remove-${i}`} onClick={() => removeActivity(i)} className="col-span-1 text-[#C00000] min-h-11 sm:min-h-0 p-0.5 justify-self-end" aria-label={`Remove line ${i + 1}`}><Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" /></button>
                 </div>
               );
             })}
@@ -243,7 +255,7 @@ export default function TimecardsPage() {
                 <input data-testid="tc-date" value={quick.work_date} onChange={(e) => setQuick({ ...quick, work_date: e.target.value })} placeholder="YYYY-MM-DD" className="border rounded px-2 py-1" />
                 <input data-testid="tc-hours" type="number" step="0.25" value={quick.hours} onChange={(e) => setQuick({ ...quick, hours: e.target.value })} className="border rounded px-2 py-1" />
                 <input data-testid="tc-job" placeholder="Job #" value={quick.job_number} onChange={(e) => setQuick({ ...quick, job_number: e.target.value })} className="border rounded px-2 py-1" />
-                <select data-testid="tc-paycode" value={quick.pay_code} onChange={(e) => setQuick({ ...quick, pay_code: e.target.value })} className="border rounded px-2 py-1">
+                <select data-testid="tc-paycode" aria-label="Pay code" value={quick.pay_code} onChange={(e) => setQuick({ ...quick, pay_code: e.target.value })} className="border rounded px-2 py-1">
                   {payCodes.map((p) => <option key={p.code} value={p.code}>{p.label}{p.is_per_diem ? " (days)" : ""}</option>)}
                 </select>
                 <input data-testid="tc-desc" placeholder="Description" value={quick.description} onChange={(e) => setQuick({ ...quick, description: e.target.value })} className="border rounded px-2 py-1 sm:col-span-2" />
@@ -257,12 +269,12 @@ export default function TimecardsPage() {
         <div className="bg-white border border-[#D4D4D4] rounded-lg p-1.5 flex gap-2 items-center flex-wrap text-xs">
           <label>From <input value={startDate} onChange={(e) => setStartDate(e.target.value)} type="date" className="border rounded px-1 py-0.5 ml-1" /></label>
           <label>To <input value={endDate} onChange={(e) => setEndDate(e.target.value)} type="date" className="border rounded px-1 py-0.5 ml-1" /></label>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="border rounded px-1 py-0.5">
+          <select aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="border rounded px-1 py-0.5">
             <option value="">All statuses</option>
             {Object.keys(STATUS_COLOR).map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
           {canApproveSup && (
-            <select data-testid="tc-view-user" value={viewUserId} onChange={(e) => setViewUserId(e.target.value)} className="border rounded px-1 py-0.5">
+            <select data-testid="tc-view-user" aria-label="Show timecards for" value={viewUserId} onChange={(e) => setViewUserId(e.target.value)} className="border rounded px-1 py-0.5">
               <option value="">All crew</option>
               {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.name || m.email}</option>)}
             </select>
@@ -287,25 +299,27 @@ export default function TimecardsPage() {
           </div>
         )}
 
-        <div className="space-y-1">
-          {lines.length === 0 && <p className="text-sm text-[#595959] text-center py-8">No timecard lines for this period.</p>}
-          {lines.map((ln) => (
-            <div key={ln.line_id} data-testid={`tc-row-${ln.line_id}`} className="bg-white border border-[#D4D4D4] rounded-lg p-1.5 flex items-center gap-1.5 text-xs flex-wrap">
-              <input type="checkbox" data-testid={`tc-sel-${ln.line_id}`} checked={!!selected[ln.line_id]} onChange={() => toggleSel(ln.line_id)} />
-              <span className={`text-[9px] font-bold px-1 py-0.5 rounded uppercase ${STATUS_COLOR[ln.status]}`}>{ln.status}</span>
-              <span className="font-bold tabular-nums w-20">{ln.work_date?.slice(0, 10)}</span>
-              <span className="w-24 truncate" title={ln.user_name}>{ln.user_name || ln.user_email}</span>
-              <span className="w-16 truncate" title={ln.job_number}>#{ln.job_number}</span>
-              <span className="w-28 truncate">{ln.pay_code_label}</span>
-              <span className="tabular-nums w-10 text-right">{Number(ln.hours).toFixed(2)}</span>
-              <span className="tabular-nums w-16 text-right font-bold">${Number(ln.line_total).toFixed(2)}</span>
-              <span className="flex-1 min-w-0 truncate text-[#595959]">{ln.description}</span>
-              {(ln.user_id === user?.user_id || canApproveSup) && !["approved_payroll"].includes(ln.status) && (
-                <button data-testid={`tc-del-${ln.line_id}`} onClick={() => del(ln.line_id)} className="text-[#C00000] p-0.5"><Trash2 className="w-3 h-3" /></button>
-              )}
-            </div>
-          ))}
-        </div>
+        <ResponsiveTable
+          caption="Timecard lines"
+          rows={lines}
+          rowKey={(ln) => ln.line_id}
+          rowProps={(ln) => ({ "data-testid": `tc-row-${ln.line_id}` })}
+          empty="No timecard lines for this period."
+          columns={[
+            { key: "sel", header: "Select line", hideHeader: true, render: (ln) => <input type="checkbox" aria-label={`Select ${ln.work_date?.slice(0, 10)} ${ln.user_name || ln.user_email}`} data-testid={`tc-sel-${ln.line_id}`} checked={!!selected[ln.line_id]} onChange={() => toggleSel(ln.line_id)} /> },
+            { key: "status", header: "Status", render: (ln) => <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase ${STATUS_COLOR[ln.status]}`}>{ln.status}</span> },
+            { key: "date", header: "Date", render: (ln) => <span className="font-bold tabular-nums">{ln.work_date?.slice(0, 10)}</span> },
+            { key: "crew", header: "Crew", render: (ln) => <span title={ln.user_name}>{ln.user_name || ln.user_email}</span> },
+            { key: "job", header: "Job", render: (ln) => <span title={ln.job_number}>#{ln.job_number}</span> },
+            { key: "pay", header: "Pay code", render: (ln) => ln.pay_code_label },
+            { key: "hours", header: "Hours", className: "rt-num", render: (ln) => <span className="tabular-nums">{Number(ln.hours).toFixed(2)}</span> },
+            { key: "total", header: "Total", className: "rt-num", render: (ln) => <span className="tabular-nums font-bold">${Number(ln.line_total).toFixed(2)}</span> },
+            { key: "desc", header: "Notes", render: (ln) => <span className="text-[#404040]">{ln.description}</span> },
+            { key: "act", header: "Delete line", hideHeader: true, render: (ln) => (ln.user_id === user?.user_id || canApproveSup) && !["approved_payroll"].includes(ln.status) && (
+              <button data-testid={`tc-del-${ln.line_id}`} onClick={() => del(ln.line_id)} aria-label={`Delete line ${ln.work_date?.slice(0, 10)}`} className="text-[#C00000] p-0.5"><Trash2 className="w-4 h-4" aria-hidden="true" /></button>
+            ) },
+          ]}
+        />
       </div>
     </div>
   );

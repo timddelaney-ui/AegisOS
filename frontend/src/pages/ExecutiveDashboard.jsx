@@ -8,6 +8,7 @@ import { getStateSync, setState, subscribeOutbox } from "../lib/fieldStore";
 import { useShadow } from "../lib/shadow/useShadow";
 import { STATUS, summarize } from "../lib/shadow/variance";
 import { damageColor } from "../lib/ctPhysics";
+import { ensureContrast } from "../lib/colorContrast";
 import { Link } from "react-router-dom";
 import { useActiveJobSelection } from "../context/ActiveJobContext";
 import ShareLinksButton from "../components/ShareLinksButton";
@@ -18,7 +19,7 @@ function Tile({ icon: Icon, title, accent, children, testId, onClick }) {
   return (
     <Wrapper type={onClick ? "button" : undefined} onClick={onClick} data-testid={testId}
       className="cab-card min-h-[168px] p-4 text-left transition-colors hover:border-[#FF6B1A]/60">
-      <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider" style={{ color: accent }}>
+      <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider" style={{ color: ensureContrast(accent, "#111B2E") }}>
         <Icon className="h-4 w-4" />{title}
       </div>
       {children}
@@ -26,8 +27,8 @@ function Tile({ icon: Icon, title, accent, children, testId, onClick }) {
   );
 }
 
-const Big = ({ children, color = "#fff" }) => <p className="font-mono text-3xl font-bold tabular-nums" style={{ color }}>{children}</p>;
-const Sub = ({ children }) => <p className="mt-1 text-xs text-slate-400">{children}</p>;
+const Big = ({ children, color = "#fff" }) => <p className="font-mono text-3xl font-bold tabular-nums" style={{ color: ensureContrast(color, "#111B2E") }}>{children}</p>;
+const Sub = ({ children }) => <p className="mt-1 text-xs text-slate-300">{children}</p>;
 
 export default function ExecutiveDashboard() {
   const navigate = useNavigate();
@@ -58,7 +59,7 @@ export default function ExecutiveDashboard() {
   return (
     <div className="aegis-cabin" data-testid="exec-dashboard">
       <header className="flex items-center gap-3 border-b border-[#22304A] px-4 py-3">
-        <button type="button" className="cab-btn cab-btn-ghost" onClick={() => navigate("/hub")} aria-label="Back to hub"><ArrowLeft className="h-4 w-4" /></button>
+        <button type="button" className="cab-btn cab-btn-ghost" onClick={() => navigate("/job")} aria-label="Back to Job"><ArrowLeft className="h-4 w-4" /></button>
         <div><h1 className="text-lg font-extrabold text-white">Executive Dashboard</h1><p className="text-xs text-slate-400">Well, string, operations and verification at a glance</p></div>
         <div className="ml-auto flex items-center gap-2">
           <Link to="/shared-cockpit" className="rounded border border-cyan-500 px-2 py-1 text-xs font-bold text-cyan-200">Open field mirror</Link>

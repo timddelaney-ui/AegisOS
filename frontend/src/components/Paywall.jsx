@@ -1,9 +1,20 @@
 import React from "react";
 import { Lock, Sparkles, Check } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useFreeTesting } from "../context/TierContext";
 
 const Paywall = ({ sheetTitle }) => {
   const navigate = useNavigate();
+  const freeTesting = useFreeTesting();
+  if (freeTesting) {
+    return (
+      <div className="bg-white border border-[#D4D4D4] rounded-lg p-5 md:p-7 shadow-sm text-center" data-testid="paywall-free-testing">
+        <h3 className="text-lg font-bold text-[#262626] mb-1">{`Sign in to open ${sheetTitle}`}</h3>
+        <p className="text-sm text-[#404040] mb-5">Everything except Fleet and Enterprise is free while we test. No payment details needed.</p>
+        <button onClick={() => navigate("/login")} className="w-full bg-[#C44A08] hover:bg-[#8A3704] text-white py-3 rounded font-bold text-sm">Sign in free</button>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-3">
       <div className="px-2.5 py-2 text-[11px] font-semibold rounded-r flex items-center gap-1.5 border-l-[3px] bg-[#FFF3CD] border-[#856404] text-[#856404]">

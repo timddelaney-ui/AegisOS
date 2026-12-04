@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
 import { Phase1PageHeader } from "../components/Phase1Header";
+import ResponsiveTable from "../components/ResponsiveTable";
 import { useAuth, API } from "../context/AuthContext";
 import { isSupervisorOrHigher, isManagement, planRole, ROLE_LABEL } from "../lib/roles";
 import { ShieldCheck, Users, Globe, Briefcase, DollarSign, X, TrendingUp, Pencil, Plus, Trash2, Save } from "lucide-react";
@@ -85,47 +86,42 @@ export default function RbacAdminPage() {
 
         <div className="bg-white border border-[#D4D4D4] rounded-lg p-3">
           <h3 className="text-sm font-bold flex items-center gap-1 mb-2"><Users className="w-4 h-4" />Members</h3>
-          <div className="space-y-1.5">
-            {members.map((m) => (
-              <div key={m.user_id} data-testid={`member-${m.user_id}`} className="flex items-center gap-2 bg-[#F8FAFC] rounded p-2 text-xs">
-                <span className="w-8 h-8 rounded-full bg-[#FF6B1A] text-white font-bold flex items-center justify-center">{(m.name || m.email).charAt(0).toUpperCase()}</span>
-                <div className="flex-1 min-w-0">
-                  <p className="font-bold truncate flex items-center gap-1">
-                    {m.name || m.email}
-                    {m.position_label && (
-                      <span data-testid={`member-designation-${m.user_id}`}
-                        className="inline-flex items-center gap-0.5 text-[9px] font-bold bg-[#DBEAFE] text-[#1D4ED8] px-1.5 py-0.5 rounded">
-                        <Briefcase className="w-2.5 h-2.5" />{m.position_label}
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-[#595959] truncate flex items-center gap-1">
-                    {m.email}
-                    {m.hourly_rate > 0 && (
-                      <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#059669]">
-                        · <DollarSign className="w-2.5 h-2.5" />{m.hourly_rate.toFixed(2)}/hr
-                      </span>
-                    )}
-                  </p>
-                </div>
-                <span className="text-[10px] font-bold uppercase bg-black/5 px-1.5 py-0.5 rounded">{ROLE_LABEL[m.role_plan] || m.role_plan}</span>
-                {canEdit && (
-                  <div className="flex gap-1">
-                    <button data-testid={`promote-guest-${m.user_id}`} onClick={() => setRole(m.user_id, "guest")} className="bg-[#FEF3C7] px-2 py-1 rounded font-bold text-[10px]">Guest</button>
-                    <button data-testid={`promote-crew-${m.user_id}`} onClick={() => setRole(m.user_id, "crew")} className="bg-[#F3F4F6] px-2 py-1 rounded font-bold text-[10px]">Crew</button>
-                    <button data-testid={`promote-sup-${m.user_id}`} onClick={() => setRole(m.user_id, "supervisor")} className="bg-[#DBEAFE] px-2 py-1 rounded font-bold text-[10px]">Supervisor</button>
-                    {canSetMgmt && <button data-testid={`promote-mgmt-${m.user_id}`} onClick={() => setRole(m.user_id, "management")} className="bg-[#DCFCE7] px-2 py-1 rounded font-bold text-[10px]">Management</button>}
-                    <button
-                      data-testid={`designate-${m.user_id}`}
-                      onClick={() => setDesignateTarget(m)}
-                      className="bg-[#FFF3CD] hover:bg-[#FDE68A] text-[#C44A08] px-2 py-1 rounded font-bold text-[10px] inline-flex items-center gap-0.5">
-                      <TrendingUp className="w-2.5 h-2.5" />Designate
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+          <ResponsiveTable
+            caption="Crew members"
+            rows={members}
+            rowKey={(m) => m.user_id}
+            rowProps={(m) => ({ "data-testid": `member-${m.user_id}` })}
+            empty="No crew members yet."
+            columns={[
+              { key: "member", header: "Member", render: (m) => (
+                <span className="flex items-center gap-2 min-w-0 text-left">
+                  <span aria-hidden="true" className="w-8 h-8 shrink-0 rounded-full bg-[#C44A08] text-white font-bold flex items-center justify-center">{(m.name || m.email).charAt(0).toUpperCase()}</span>
+                  <span className="min-w-0">
+                    <span className="block font-bold truncate">{m.name || m.email}</span>
+                    <span className="block text-[#404040] truncate">{m.email}</span>
+                  </span>
+                </span>
+              ) },
+              { key: "position", header: "Position", render: (m) => m.position_label ? (
+                <span data-testid={`member-designation-${m.user_id}`} className="inline-flex items-center gap-0.5 text-[11px] font-bold bg-[#DBEAFE] text-[#1D4ED8] px-1.5 py-0.5 rounded">
+                  <Briefcase className="w-3 h-3" aria-hidden="true" />{m.position_label}
+                </span>
+              ) : <span className="text-[#404040]">Not designated</span> },
+              { key: "rate", header: "Hourly rate", className: "rt-num", render: (m) => m.hourly_rate > 0 ? <span className="font-bold text-[#047857]">${m.hourly_rate.toFixed(2)}/hr</span> : <span className="text-[#404040]">—</span> },
+              { key: "role", header: "Role", render: (m) => <span className="text-[11px] font-bold uppercase bg-black/5 px-1.5 py-0.5 rounded">{ROLE_LABEL[m.role_plan] || m.role_plan}</span> },
+              { key: "act", header: "Actions", render: (m) => canEdit && (
+                <span className="flex flex-wrap gap-1 justify-end">
+                  <button data-testid={`promote-guest-${m.user_id}`} onClick={() => setRole(m.user_id, "guest")} className="bg-[#FEF3C7] px-2 py-1 rounded font-bold text-xs">Guest</button>
+                  <button data-testid={`promote-crew-${m.user_id}`} onClick={() => setRole(m.user_id, "crew")} className="bg-[#F3F4F6] px-2 py-1 rounded font-bold text-xs">Crew</button>
+                  <button data-testid={`promote-sup-${m.user_id}`} onClick={() => setRole(m.user_id, "supervisor")} className="bg-[#DBEAFE] px-2 py-1 rounded font-bold text-xs">Supervisor</button>
+                  {canSetMgmt && <button data-testid={`promote-mgmt-${m.user_id}`} onClick={() => setRole(m.user_id, "management")} className="bg-[#DCFCE7] px-2 py-1 rounded font-bold text-xs">Management</button>}
+                  <button data-testid={`designate-${m.user_id}`} onClick={() => setDesignateTarget(m)} className="bg-[#FFF3CD] hover:bg-[#FDE68A] text-[#8A3704] px-2 py-1 rounded font-bold text-xs inline-flex items-center gap-0.5">
+                    <TrendingUp className="w-3 h-3" aria-hidden="true" />Designate
+                  </button>
+                </span>
+              ) },
+            ]}
+          />
         </div>
       </div>
 

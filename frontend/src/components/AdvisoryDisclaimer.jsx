@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, X, ShieldCheck } from "lucide-react";
 import { useLocation } from "react-router-dom";
+import { useModalSlot } from "../lib/modalQueue";
 
 const STORAGE_KEY = "ctp_disclaimer_ack_v1";
 
@@ -16,7 +17,7 @@ export const AdvisoryFooter = () => {
   return (
     <div
       data-testid="advisory-footer"
-      className="fixed bottom-0 left-0 right-0 z-40 bg-[#FFF3CD] border-t border-[#FFE69C] text-[#856404] text-[10px] leading-tight px-3 py-1 flex items-center justify-center gap-1.5 safe-bottom"
+      className="fixed bottom-0 left-0 right-0 z-40 bg-[#FFF3CD] border-t border-[#FFE69C] text-[#6B5200] text-xs leading-snug px-3 py-1 flex items-center justify-center gap-1.5 safe-bottom"
     >
       <AlertTriangle className="w-3 h-3 flex-shrink-0" strokeWidth={2.5} />
       <span className="text-center">
@@ -42,10 +43,11 @@ export const EngineeringDisclaimer = () => (
 export const AdvisoryStrip = () => (
   <div
     data-testid="advisory-strip"
-    className="bg-[#FFF3CD] border-b border-[#FFE69C] text-[#856404] text-[10px] leading-tight px-2 py-1 flex items-center justify-center gap-1.5 flex-shrink-0"
+    role="note"
+    className="bg-[#FFF3CD] border-b border-[#FFE69C] text-[#6B5200] text-xs leading-snug px-3 py-1 flex items-center justify-center gap-1.5 flex-shrink-0"
   >
-    <AlertTriangle className="w-3 h-3 flex-shrink-0" strokeWidth={2.5} />
-    <span className="truncate">
+    <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" strokeWidth={2.5} aria-hidden="true" />
+    <span>
       <strong>Advisory only</strong> — educational tool, does not supersede company policy or site ERP. Verify all values.
     </span>
   </div>
@@ -53,6 +55,7 @@ export const AdvisoryStrip = () => (
 
 export const AdvisoryModal = () => {
   const [open, setOpen] = useState(false);
+  const show = useModalSlot("advisory", 0, open);
 
   useEffect(() => {
     try {
@@ -70,11 +73,12 @@ export const AdvisoryModal = () => {
     setOpen(false);
   };
 
-  if (!open) return null;
+  if (!show) return null;
 
   return (
     <div
       data-testid="advisory-modal"
+      data-modal-persistent
       className="fixed inset-0 bg-black/60 z-[100] flex items-end sm:items-center justify-center p-3"
     >
       <div className="bg-white w-full max-w-md rounded-lg shadow-2xl border-t-4 border-[#F59E0B] overflow-hidden">

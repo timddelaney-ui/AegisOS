@@ -2,6 +2,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import Login from "./Login";
 
+jest.mock("react-router-dom", () => ({ Link: ({ to, children, ...props }) => <a href={to} {...props}>{children}</a> }));
 jest.mock("../context/AuthContext", () => ({ API: "https://api.example.com/api" }));
 
 describe("Google sign-in", () => {
@@ -59,8 +60,8 @@ describe("Google sign-in", () => {
   });
 
   test.each([
-    ["state", "OAuth security state"],
-    ["token", "token exchange"],
+    ["state", "security check expired"],
+    ["token", "could not confirm your sign-in"],
     ["email", "verified email"],
   ])("explains the Google callback %s failure", async (code, message) => {
     window.location.search = `?auth_error=${code}`;

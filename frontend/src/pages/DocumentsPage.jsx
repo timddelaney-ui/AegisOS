@@ -202,10 +202,10 @@ const DocumentsPage = () => {
       <div className="bg-white border-b border-[#D4D4D4] px-3 py-2 flex items-center gap-2 sticky top-0 z-10">
         <button
           data-testid="docs-back-btn"
-          onClick={() => navigate("/hub")}
+          onClick={() => navigate("/job")}
           className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#595959] hover:text-[#FF6B1A]"
         >
-          <ArrowLeft className="w-4 h-4" /> Hub
+          <ArrowLeft className="w-4 h-4" /> Job
         </button>
         <div className="w-px h-5 bg-[#D4D4D4]" />
         <h1 className="text-[13px] sm:text-sm font-bold text-[#262626] flex-1 truncate">
@@ -215,6 +215,7 @@ const DocumentsPage = () => {
         {hasTeam && canView(user, "company_docs_upload") && (
           <button
             data-testid="docs-upload-btn"
+            aria-label="Upload document"
             onClick={() => setUploadOpen(true)}
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#FF6B1A] text-white text-[11px] font-bold hover:bg-[#C44A08]"
           >
@@ -339,7 +340,7 @@ const DocumentsPage = () => {
                             data-testid={`docs-delete-${d.doc_id}`}
                             onClick={() => del(d)}
                             className="p-1 rounded text-[#595959] hover:text-[#C00000] hover:bg-[#FEE2E2]"
-                            title="Delete"
+                            title="Delete" aria-label="Delete document"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { X, ShieldCheck, Sparkles } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { useModalSlot } from "../lib/modalQueue";
 
 const FIELD_MANAGER_QUIPS = [
   { headline: "Well, look who rolled in.", body: "The Field Manager just clocked in. Stow the coffee, dust off the JHA, and try to look at least mildly productive." },
@@ -25,6 +26,7 @@ const STORAGE_KEY = (uid) => `ctp_mgr_greet_v1::${uid}`;
 const ManagerGreeting = () => {
   const { user } = useAuth();
   const [visible, setVisible] = useState(false);
+  const show = useModalSlot("manager-greeting", 2, visible);
 
   const role = user?.role || "crew";
   const isManager = role === "field_manager" || role === "ops_manager";
@@ -50,7 +52,7 @@ const ManagerGreeting = () => {
     setVisible(false);
   };
 
-  if (!visible || !isManager) return null;
+  if (!show || !isManager) return null;
 
   const accent = role === "ops_manager" ? "#C44A08" : "#0056B3";
   const roleTag = role === "ops_manager" ? "OPS MANAGER" : "FIELD MANAGER";
@@ -71,8 +73,8 @@ const ManagerGreeting = () => {
             <div className="text-[10px] uppercase font-bold tracking-wider text-white/80">{roleTag} · signed in</div>
             <div className="text-sm font-bold">{quip.headline}</div>
           </div>
-          <button data-testid="manager-greeting-close" onClick={dismiss} className="text-white/80 hover:text-white p-1">
-            <X className="w-4 h-4" />
+          <button data-testid="manager-greeting-close" onClick={dismiss} aria-label="Close" className="flex min-h-11 min-w-11 items-center justify-center text-white hover:text-white">
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
         <div className="p-4 space-y-3">

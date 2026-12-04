@@ -3,6 +3,7 @@ from starlette.websockets import WebSocketDisconnect
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
+import access_policy
 import os
 import re
 import json
@@ -218,10 +219,9 @@ async def liveops_websocket(websocket: WebSocket):
     if not user or not user.get("team_id"):
         await websocket.close(code=4401)
         return
-    if get_effective_plan(user) != "aegis_fleet":
-        if get_effective_plan(user) != "field_pilot":
-            await websocket.close(code=4403)
-            return
+    if not access_policy.can_access("field_pilot", get_effective_plan(user)):
+        await websocket.close(code=4403)
+        return
 
     session_token = websocket.cookies.get("session_token")
     team_id = user["team_id"]
@@ -595,6 +595,8 @@ async def auth_me(user: dict = Depends(require_user)):
     if "role" not in data or not data.get("role"):
         data["role"] = "crew"
     data["effective_plan"] = get_effective_plan(user)
+    data["access_plan"] = access_policy.access_plan(data["effective_plan"])
+    data["free_testing"] = access_policy.FREE_TESTING
     return data
 
 
@@ -840,13 +842,14 @@ async def fleet_plan_gate(request: Request, call_next):
         if user:
             plan = get_effective_plan(user)
             path = request.url.path
-            if _is_fleet_only_path(path) and plan != "aegis_fleet":
+            # access_policy.can_access applies FREE_TESTING; "fleet" is never unlocked by it.
+            if _is_fleet_only_path(path) and not access_policy.can_access("fleet", plan):
                 return JSONResponse({"detail": "This feature requires a Fleet organization."}, status_code=403)
-            if request.method == "DELETE" and path == "/api/liveops/stream" and plan != "aegis_fleet":
+            if request.method == "DELETE" and path == "/api/liveops/stream" and not access_policy.can_access("fleet", plan):
                 return JSONResponse({"detail": "Clearing rig telemetry requires Fleet Enterprise."}, status_code=403)
-            if _is_pilot_only_path(path) and plan not in {"field_pilot", "aegis_fleet"}:
+            if _is_pilot_only_path(path) and not access_policy.can_access("field_pilot", plan):
                 return JSONResponse({"detail": "This feature requires an active Field Pilot or Fleet plan."}, status_code=403)
-            if _is_pro_only_path(path) and plan == "free":
+            if _is_pro_only_path(path) and not access_policy.can_access("pro", plan):
                 return JSONResponse({"detail": "This feature requires CT Field Workbook Pro or higher."}, status_code=403)
     return await call_next(request)
 
@@ -861,6 +864,9 @@ async def my_tier(user: dict = Depends(require_user)):
     return {
         "tier": tier,
         "effective_plan": plan,
+        # What the gates actually compare against. Differs from `effective_plan` only while FREE_TESTING is on.
+        "access_plan": access_policy.access_plan(plan),
+        "free_testing": access_policy.FREE_TESTING,
         "beta_unlock": (BETA_UNLOCK and _is_beta_invitee(user)) and plan == "field_pilot",
         "subscription_status": user.get("subscription_status", "free"),
         "subscription_plan": user.get("subscription_plan"),
@@ -1798,8 +1804,8 @@ def _parse_utc(value) -> Optional[datetime]:
 
 # Iter 21 — Free-for-all mode. Flip this env var to "false" to re-enable paid gating.
 def _user_is_pro(user: dict) -> bool:
-    """Only paid Pro, Field Pilot, and Fleet entitlements unlock Pro services."""
-    return get_effective_plan(user) in {"workbook_pro", "field_pilot", "aegis_fleet"}
+    """Paid Pro, Field Pilot and Fleet entitlements unlock Pro services (everyone, while FREE_TESTING is on)."""
+    return access_policy.can_access("pro", get_effective_plan(user))
 
 
 def _user_has_ai_access(user: dict) -> bool:
@@ -1917,7 +1923,7 @@ async def ai_chat(req: AIChatRequest, user: dict = Depends(require_user)):
         share_context = user.get("_share_context") or {}
         if share_context.get("mode") != "training" or req.mode != "training":
             raise HTTPException(403, "AI chat is available only in training share sessions.")
-    if get_effective_plan(user) == "free":
+    if not access_policy.can_access("pro", get_effective_plan(user)):
         raise HTTPException(403, "AI features require an active trial or Pro subscription")
     if req.mode not in AI_MODES:
         raise HTTPException(400, f"Invalid mode: {req.mode}. Use one of {sorted(AI_MODES)}")
@@ -1998,7 +2004,7 @@ async def ai_chat(req: AIChatRequest, user: dict = Depends(require_user)):
 
 @api_router.get("/ai/history/{session_id}")
 async def ai_history(session_id: str, user: dict = Depends(require_user)):
-    if get_effective_plan(user) == "free":
+    if not access_policy.can_access("pro", get_effective_plan(user)):
         raise HTTPException(403, "AI features require an active trial or Pro subscription")
     docs = await db.ai_messages.find(
         {"session_id": session_id, "user_id": user["user_id"]},

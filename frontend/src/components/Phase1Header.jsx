@@ -1,5 +1,5 @@
 import React from "react";
-import { useNavigate } from "react-router-dom";
+import { useGoBack } from "../lib/useGoBack";
 import { ChevronLeft, Layers } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { planRole, ROLE_LABEL } from "../lib/roles";
@@ -9,7 +9,7 @@ import CoilAegisLogo from "./CoilAegisLogo";
 import UnitSwitcher from "./UnitSwitcher";
 
 export const Phase1PageHeader = ({ title, subtitle, right, "data-testid": testId }) => {
-  const nav = useNavigate();
+  const goBack = useGoBack();
   const { user } = useAuth();
   const { activeReel, currentDepth } = useActiveReel();
   const { fmt } = useUnits();
@@ -23,7 +23,7 @@ export const Phase1PageHeader = ({ title, subtitle, right, "data-testid": testId
       <div className="max-w-6xl mx-auto px-3 py-2 flex items-center gap-2">
         <button
           data-testid="phase1-back-btn"
-          onClick={() => nav("/hub")}
+          onClick={goBack}
           className="w-8 h-8 rounded bg-white/5 hover:bg-[#FF6B1A]/20 hover:text-[#FF6B1A] flex items-center justify-center flex-shrink-0 transition-colors"
           aria-label="Back"
         >

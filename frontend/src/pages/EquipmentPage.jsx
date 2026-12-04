@@ -254,7 +254,7 @@ const ItemRow = ({ item, kind, onLog, onDelete, onPatch }) => {
           <button data-testid={`equip-edit-open-${item.item_id}`} onClick={startEdit} className="text-[10px] font-bold text-[#FF6B1A] border border-[#FF6B1A] hover:bg-[#FFF7EF] px-2 py-1 rounded flex items-center gap-1 tap-44"><Edit3 className="w-3 h-3" />Edit</button>
           <button data-testid={`equip-log-open-${item.item_id}`} onClick={() => setOpenLog((v) => !v)} className="text-[10px] font-bold text-white bg-[#C44A08] hover:bg-[#0A4F28] px-2 py-1 rounded flex items-center gap-1"><Edit3 className="w-3 h-3" />Log</button>
           <button data-testid={`equip-att-open-${item.item_id}`} onClick={() => setOpenAtt((v) => !v)} className="text-[10px] font-bold text-[#C44A08] border border-[#C44A08] hover:bg-[#FFF7EF] px-2 py-1 rounded flex items-center gap-1"><Paperclip className="w-3 h-3" />Files</button>
-          <button data-testid={`equip-delete-${item.item_id}`} onClick={() => onDelete(item)} className="text-[#C00000] hover:bg-[#F8D7DA] rounded p-1 tap-44"><Trash2 className="w-3.5 h-3.5" /></button>
+          <button data-testid={`equip-delete-${item.item_id}`} aria-label="Delete equipment item" onClick={() => onDelete(item)} className="text-[#C00000] hover:bg-[#F8D7DA] rounded p-1 tap-44"><Trash2 className="w-3.5 h-3.5" /></button>
         </div>
       </div>
       {openEdit && (

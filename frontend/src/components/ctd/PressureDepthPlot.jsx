@@ -119,7 +119,7 @@ const PressureDepthPlot = ({
         )}
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Pressure versus depth plot">
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto max-w-full" style={{ minWidth: 480 }} data-testid="ctd-depth-plot-svg">
           {/* Grid */}
           {pTicks.map((p, i) => (

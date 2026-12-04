@@ -163,10 +163,10 @@ const ErpTemplatePage = () => {
       <div className="bg-white border-b border-[#D4D4D4] px-3 py-2 flex items-center gap-2 sticky top-0 z-10 print:hidden">
         <button
           data-testid="erp-back-btn"
-          onClick={() => navigate("/hub")}
+          onClick={() => navigate("/job")}
           className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#595959] hover:text-[#FF6B1A]"
         >
-          <ArrowLeft className="w-4 h-4" /> Hub
+          <ArrowLeft className="w-4 h-4" /> Job
         </button>
         <div className="w-px h-5 bg-[#D4D4D4]" />
         <h1 className="text-[13px] sm:text-sm font-bold text-[#262626] flex-1 truncate">

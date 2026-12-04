@@ -90,10 +90,10 @@ const CrewContactsPage = () => {
       <div className="bg-white border-b border-[#D4D4D4] px-3 py-2 flex items-center gap-2 sticky top-0 z-10">
         <button
           data-testid="cc-back-btn"
-          onClick={() => navigate("/hub")}
+          onClick={() => navigate("/job")}
           className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#595959] hover:text-[#FF6B1A]"
         >
-          <ArrowLeft className="w-4 h-4" /> Hub
+          <ArrowLeft className="w-4 h-4" /> Job
         </button>
         <div className="w-px h-5 bg-[#D4D4D4]" />
         <h1 className="text-[13px] sm:text-sm font-bold text-[#262626] flex-1 truncate">
@@ -102,6 +102,7 @@ const CrewContactsPage = () => {
         {hasTeam && (
           <button
             data-testid="cc-add-btn"
+            aria-label="Add contact"
             onClick={openCreate}
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#FF6B1A] text-white text-[11px] font-bold hover:bg-[#C44A08]"
           >
@@ -182,6 +183,7 @@ const CrewContactsPage = () => {
                     </button>
                     <button
                       data-testid={`cc-delete-${c.contact_id}`}
+                      aria-label="Delete contact"
                       onClick={() => del(c)}
                       className="p-1.5 rounded text-[#595959] hover:text-[#C00000] hover:bg-[#FEE2E2]"
                     >

@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+
 import axios from "axios";
 import { API, useAuth } from "../context/AuthContext";
 import { ArrowLeft, Loader2, Bug, Lightbulb, Palette, Calculator, HelpCircle, ShieldAlert } from "lucide-react";
 import { fmtDateTime as fmtDT } from "../lib/timeFormat";
+import { useGoBack } from "../lib/useGoBack";
 
 const CATEGORY_META = {
   bug: { label: "Bug", Icon: Bug, color: "text-[#C00000] bg-[#F8D7DA] border-[#F5C6CB]" },
@@ -23,7 +24,7 @@ const STATUS_COLOR = {
 };
 
 const AdminFeedback = () => {
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   const { user } = useAuth();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -54,7 +55,7 @@ const AdminFeedback = () => {
   return (
     <div className="min-h-screen bg-[#F3F3F3] flex flex-col">
       <header className="bg-[#FF6B1A] text-white h-12 flex items-center px-3 shadow-md flex-shrink-0">
-        <button onClick={() => navigate("/app")} className="flex items-center gap-1.5 text-sm font-semibold">
+        <button onClick={goBack} className="flex items-center gap-1.5 text-sm font-semibold min-h-11">
           <ArrowLeft className="w-4 h-4" /> Back
         </button>
         <h1 className="text-sm font-semibold ml-4">User Feedback · Admin</h1>

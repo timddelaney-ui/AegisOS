@@ -16,6 +16,9 @@ Field Pilot access must be explicitly provisioned with `subscription_plan=field_
 
 Self-serve checkout accepts only `ct_pro_monthly`. Configure `PAYPAL_PLAN_MONTHLY` to an active PayPal subscription plan priced at **$9.99 USD per user per month**, continuing until cancelled, without a trial or setup fee. Checkout verifies the configured plan before redirecting the customer; an old CAD $69 plan will be rejected. Updating the app does not change existing PayPal plans or subscriptions: create the new USD plan in PayPal and update the Render environment variable. Pilot pricing remains **$2,150 CAD active / $715 CAD standby per month**; Pilot and Fleet Enterprise are provisioned through sales rather than self-serve checkout. Fleet invoice generation is not yet implemented in the portal.
 
+### Free testing (`FREE_TESTING`)
+While testing, everything except Fleet and Enterprise is free. Set `FREE_TESTING=true` on the backend and `REACT_APP_FREE_TESTING=true` when building the frontend (both default to off). The flag raises access for Free and Pro accounts to the Field Pilot level for gating only: stored plans and subscriptions are never changed, and Fleet / Enterprise features, role checks, pilot-rig provisioning and billing code are untouched. The server decides (`backend/access_policy.py`, `can_access`) and reports `free_testing` on `/auth/me` and `/me/tier`; the client helper is `canAccess(feature, user)` in `frontend/src/lib/tiers.js`. Set the flag back to `false` to restore plan-based enforcement exactly.
+
 ## Local startup
 The backend ASGI application is `backend/server.py` (`server:app` when run from the `backend/` directory). Configure `backend/.env` with at least `MONGO_URL` and `DB_NAME`, and ensure the MongoDB instance is reachable.
 

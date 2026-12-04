@@ -134,6 +134,7 @@ const NitrogenPlanner = ({ q_N2_scfm_imp, q_liq_bpm_imp, unitSystem, isUBD }) =>
                 onClick={() => removeStage(s.id)}
                 className="text-[#C4C4C4] hover:text-[#C00000]"
                 data-testid={`ctd-np-row-delete-${idx}`}
+                aria-label={`Remove stage ${idx + 1}`}
                 disabled={stages.length === 1}
               >
                 <Trash2 className="w-3.5 h-3.5" />

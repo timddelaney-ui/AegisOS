@@ -6,6 +6,7 @@ import { AuthProvider } from "./context/AuthContext";
 import { RigProvider } from "./context/RigContext";
 import { ActiveJobProvider } from "./context/ActiveJobContext";
 import "./index.css";
+import "./a11y.css";
 import { hydrateKv, startFieldSync } from "./lib/fieldStore";
 import { applyStoredTheme } from "./lib/cabinTheme";
 

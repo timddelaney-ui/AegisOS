@@ -49,7 +49,7 @@ export default function FieldToolsBar({ inline = false }) {
           <button onClick={() => toggleManual(false)} className="px-3 py-2 rounded border-2 border-white text-xs font-bold" data-testid="manual-exit">Exit manual mode</button>
         </div>
       )}
-      <div className={inline ? "aegis-no-print relative z-[60] flex flex-col items-end gap-1" : "aegis-no-print fixed bottom-8 left-2 z-[60] flex flex-col items-start gap-1"} data-testid="field-tools">
+      <div className={inline ? "aegis-no-print relative z-[60] flex flex-col items-end gap-1" : "aegis-no-print fixed bottom-16 sm:bottom-12 lg:bottom-8 left-2 z-[60] flex flex-col items-start gap-1"} data-testid="field-tools">
         {open && (
           <div className={`flex flex-wrap gap-1 p-2 rounded-lg bg-white border-2 border-black shadow-xl max-w-[92vw] ${inline ? "absolute right-0 top-full w-[340px]" : ""}`}>
             <button className={btn} onClick={() => doExport("json")} data-testid="export-json"><Download className="w-4 h-4" />Export JSON</button>
@@ -65,9 +65,9 @@ export default function FieldToolsBar({ inline = false }) {
             </button>
           </div>
         )}
-        <button onClick={() => setOpen(!open)} data-testid="field-tools-toggle" aria-label="Field tools"
+        <button onClick={() => setOpen(!open)} data-testid="field-tools-toggle" aria-expanded={open} aria-label={`${online ? "ONLINE" : "OFFLINE"}${pending > 0 ? ` ${pending} unsynced` : ""}, field tools menu`}
           className={`flex items-center gap-1.5 px-3 py-2 rounded-full border-2 border-black text-xs font-bold shadow-lg ${online ? "bg-[#1B7F3B] text-white" : "bg-[#C00000] text-white"}`}>
-          {online ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
+          {online ? <Wifi className="w-4 h-4" aria-hidden="true" /> : <WifiOff className="w-4 h-4" aria-hidden="true" />}
           {online ? "ONLINE" : "OFFLINE"}
           {pending > 0 && <span className="bg-white text-black rounded-full px-2" data-testid="pending-count">{pending} unsynced</span>}
         </button>

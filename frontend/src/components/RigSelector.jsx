@@ -103,7 +103,7 @@ const RigSelector = () => {
         <span
           data-testid="rig-active-status-chip"
           className="text-[9px] font-bold px-1.5 py-[1px] rounded"
-          style={{ background: "rgba(255,255,255,0.25)", color: "white" }}
+          style={{ background: "rgba(0,0,0,0.3)", color: "white" }}
           title={activeMeta.label}
         >{activeMeta.short}</span>
         {(active.chat || active.checklist) && <span className="w-1.5 h-1.5 rounded-full bg-white/90 animate-pulse" />}

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Menu, LogOut, Users, FolderOpen, Sparkles, X, Crown, MessageSquarePlus, ShieldAlert, ShieldCheck, Gift, Ticket, Home, RefreshCw, HelpCircle, GraduationCap } from "lucide-react";
 import axios from "axios";
-import { useAuth, API, isProUser } from "../context/AuthContext";
+import { useAuth, API, isProUser, isPaidUser } from "../context/AuthContext";
 import { useTier } from "../context/TierContext";
 import { TIER_SPECS } from "../lib/tiers";
 import TierTutorial from "./TierTutorial";
@@ -37,7 +37,8 @@ const AppHeader = () => {
   const isPro = isProUser(user);
   const { open: tourOpen, openTour, closeTour } = useWelcomeTour();
   const [tierTutOpen, setTierTutOpen] = useState(false);
-  const { tier } = useTier();
+  const { tier, freeTesting } = useTier();
+  const isPaid = isPaidUser(user);
   const tierSpec = TIER_SPECS[tier];
 
   useEffect(() => {
@@ -58,15 +59,18 @@ const AppHeader = () => {
       >
         <button
           data-testid="brand-home"
-          onClick={() => navigate("/hub")}
+          onClick={() => navigate("/job")}
+          title="Home"
           className="flex items-center gap-2 min-w-0 hover:opacity-90 transition-opacity"
-          aria-label="CoilAegis home"
         >
           <CoilAegisLogo size={26} variant="full" tone="light" />
-          {isPro && (
+          {isPro && isPaid && (
             <span className="ml-1 text-[9px] bg-[#FF6B1A] text-[#0D1A24] px-1.5 py-[2px] rounded font-bold flex items-center gap-0.5 flex-shrink-0">
               <Crown className="w-2.5 h-2.5" strokeWidth={3} /> PRO
             </span>
+          )}
+          {isPro && !isPaid && freeTesting && (
+            <span data-testid="free-testing-badge" className="ml-1 text-[9px] bg-[#14532D] text-white px-1.5 py-[2px] rounded font-bold flex-shrink-0">FREE TESTING</span>
           )}
           {secStatus?.beta_unlock && tier !== "fleet" && (
             <span
@@ -128,8 +132,8 @@ const AppHeader = () => {
               </div>
             )}
             <nav className="p-2">
-              <button onClick={() => { setMenuOpen(false); navigate("/hub"); }} className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-white/5 rounded text-sm font-medium">
-                <Home className="w-4 h-4 text-[#FF6B1A]" /> Hub
+              <button onClick={() => { setMenuOpen(false); navigate("/job"); }} className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-white/5 rounded text-sm font-medium">
+                <Home className="w-4 h-4 text-[#FF6B1A]" /> Job
               </button>
               <button onClick={() => { setMenuOpen(false); navigate("/jobs"); }} className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-white/5 rounded text-sm font-medium">
                 <FolderOpen className="w-4 h-4 text-[#FF6B1A]" /> Saved Jobs
@@ -153,9 +157,9 @@ const AppHeader = () => {
                   </button>
                 </>
               )}
-              {!isPro && (
+              {(!isPro || (freeTesting && !isPaid)) && (
                 <button onClick={() => { setMenuOpen(false); navigate("/pricing"); }} className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-white/5 rounded text-sm font-medium">
-                  <Sparkles className="w-4 h-4 text-[#FBBF24]" /> Upgrade to Pro
+                  <Sparkles className="w-4 h-4 text-[#FBBF24]" /> {freeTesting ? "Plans & pricing" : "Upgrade to Pro"}
                 </button>
               )}
               <div className="border-t border-white/10 my-2"></div>
