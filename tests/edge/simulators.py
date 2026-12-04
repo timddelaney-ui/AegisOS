@@ -92,7 +92,6 @@ class OpcUaSim:
         obj = self.server.nodes.objects
         for n in names:
             self.nodes[n] = await obj.add_variable(self.ns, n, 0.0)
-            await self.nodes[n].set_writable()
         await self.server.start()
         return self
 

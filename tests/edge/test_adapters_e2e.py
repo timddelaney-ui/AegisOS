@@ -4,6 +4,7 @@ import socket
 import sqlite3
 
 import pytest
+from asyncua import ua
 
 from edge_gateway.adapters import EdgeSink, build_adapter, load_tag_map, parse_tag_map
 from edge_gateway.adapters.modbus_tcp import decode_registers, encode_registers, plan_blocks
@@ -135,8 +136,13 @@ def test_opcua_quality_filtering_excludes_bad_encoder_from_consensus(store):
             ("encoder_3_depth_ft", "e3", "ft"), ("wellhead_pressure_psi", "p", "kPa")]]
         res = {}
         for mode in ("poll", "subscribe"):
-            ad = build_adapter(cfg("opcua", {"endpoint": sim.endpoint, "mode": mode, "publish_ms": 50}, tags), EdgeSink(store))
+            connection = {"endpoint": sim.endpoint, "security_policy": "None", "allow_insecure_localhost": True,
+                          "mode": mode, "publish_ms": 50}
+            ad = build_adapter(cfg("opcua", connection, tags), EdgeSink(store))
             await ad.connect()
+            with pytest.raises(ua.UaStatusCodeError) as exc:
+                await ad._nodes["encoder_1_depth_ft"].write_value(999.0)
+            assert exc.value.code in (ua.StatusCodes.BadNotWritable, ua.StatusCodes.BadUserAccessDenied)
             if mode == "subscribe":
                 await asyncio.sleep(0.5)
             res[mode] = ad.emit(await ad.poll_or_subscribe(), ts=f"2026-01-01T00:00:0{len(res)}+00:00")
@@ -150,6 +156,22 @@ def test_opcua_quality_filtering_excludes_bad_encoder_from_consensus(store):
         assert out["consensus"]["status"] == "ok"           # 500 ft outlier excluded -> no false alarm
         assert out["channels"]["wellhead_pressure_psi"] == pytest.approx(145.04, rel=1e-3)
     assert all(r["status"] == "ok" for r in rows(store, "encoder_consensus"))
+
+
+@pytest.mark.parametrize("connection", [
+    {"endpoint": "opc.tcp://192.0.2.10:4840"},
+    {"endpoint": "opc.tcp://192.0.2.10:4840", "security_policy": "None", "allow_insecure_localhost": True},
+    {"endpoint": "opc.tcp://192.0.2.10:4840", "security_policy": "Basic256Sha256"},
+    {"endpoint": "opc.tcp://192.0.2.10:4840", "security_policy": "Basic256Sha256",
+     "client_cert": "/client.der", "client_key": "/client.pem"},
+    {"endpoint": "opc.tcp://localhost:4840", "security_policy": "None", "allow_insecure_localhost": True,
+     "username": "operator"},
+])
+def test_opcua_rejects_unsecured_or_incomplete_configuration(store, connection):
+    config = cfg("opcua", connection, [{"channel": "encoder_1_depth_ft", "source": {"node_id": "ns=2;s=depth"}}])
+    adapter = build_adapter(config, EdgeSink(store))
+    with pytest.raises(ValueError):
+        asyncio.run(adapter.connect())
 
 
 def test_wits0_socket_and_drift_alert(store):

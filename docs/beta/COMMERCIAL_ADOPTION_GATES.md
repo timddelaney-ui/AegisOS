@@ -58,8 +58,10 @@ validation.
 
 **Current state:** The Modbus TCP listener polls holding registers and the WITS 0
 listener consumes a TCP stream. The listener implementation contains no
-Modbus write calls. OPC UA support is absent, and no under-one-hour field
-installation or site acceptance test has been documented.
+Modbus write calls. An OPC UA adapter supports secure polling and subscriptions,
+but has not completed an independent security review, physical PLC validation,
+or site acceptance test. No under-one-hour field installation has been
+documented.
 
 - [ ] Preserve an explicit read-only boundary: no PLC/drive writes, setpoint
   changes, control outputs, safety-interlock changes, or closed-loop actuation.
@@ -74,9 +76,9 @@ installation or site acceptance test has been documented.
   machine and approved instructions; record prerequisites, elapsed time, and
   rollback steps. Do not claim plug-and-play or a one-hour install until passed.
 
-The edge gateway currently supports WITS 0 TCP and Modbus TCP only. It is an
-advisory data path, not a PLC safety system. The UI simulator and edge buffer do
-not make the application suitable for equipment control.
+The edge gateway supports WITS 0 TCP, Modbus TCP, and OPC UA as advisory data
+paths, not as a PLC safety system. The UI simulator and edge buffer do not make
+the application suitable for equipment control.
 
 ## 4. Enterprise isolation, security, and liability
 
@@ -118,5 +120,5 @@ replacement for the operator's approved engineering program.
 - **Added:** `/stress` segment workbench with the CT90 benchmark (80 MPa, 4 kN, 24 m →
   428.0 / 414.2 / 421.3 MPa, 67.9 %) as an automated test.
 - **Added:** `/terms` draft engineering decision-support disclaimer (needs legal review).
-- **Still open:** OPC UA listener, Cerberus-baseline / bend-test side-by-side dossier, PDF/LAS
+- **Still open:** OPC UA security review and physical/site acceptance, Cerberus-baseline / bend-test side-by-side dossier, PDF/LAS
   pre-job package, independent model validation, SOC 2 / ISO evidence, E&O.

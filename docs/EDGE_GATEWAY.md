@@ -17,8 +17,9 @@ session.
 4. Configure a unique MQTT device identity, per-device ACLs, credentials, and
    the trusted broker CA. Optional client certificate and key must be supplied
    together. Do not commit credentials or rig endpoints.
-5. Set the DAQ protocol/config to the approved rig source. Only WITS 0 TCP and
-   Modbus TCP are enabled; WITSML is deliberately excluded from this service.
+5. Set the DAQ protocol/config to the approved rig source. WITS 0 TCP, Modbus
+   TCP, and OPC UA are supported; WITSML is deliberately excluded from this
+   service.
 6. Install `deploy/aegis-edge.service` as a systemd unit, then enable and start
    it. Check `systemctl status aegis-edge` and `journalctl -u aegis-edge`.
 
@@ -30,13 +31,17 @@ events. A WITS/Modbus source that cannot pause or replay data can still lose
 samples if storage is exhausted or fails, so verify source-side buffering and
 disk alerts before field operation.
 
-The current Modbus adapter only polls holding registers; the WITS 0 adapter
-only reads the configured TCP stream. Neither adapter is a control interface.
-Do not grant write-capable PLC credentials or route the service to safety
-interlocks. OPC UA is not implemented. Require a customer-approved point map,
-OT/network review, and isolated bench test before adding or enabling another
-protocol. Commercial-readiness validation, including a timed clean-machine
-installation and rollback drill, is tracked in
+The Modbus adapter only polls registers; the WITS 0 adapter only reads the
+configured TCP stream; and the OPC UA adapter only reads configured nodes by
+polling or data-change subscription. OPC UA requires an explicit security
+policy, client certificate/key, and a pinned server certificate. Unsecured OPC
+UA is restricted to explicitly enabled localhost simulator testing. Use a
+server-side OPC UA account with read-only permissions; the adapter does not
+provide PLC write operations. Do not route the service to safety interlocks.
+Require a customer-approved point map, OT/network review, and isolated bench
+test against an endpoint that rejects writes before field use.
+Commercial-readiness validation, including a timed clean-machine installation
+and rollback drill, is tracked in
 [`beta/COMMERCIAL_ADOPTION_GATES.md`](beta/COMMERCIAL_ADOPTION_GATES.md).
 
 ## Cloud integration and acceptance gates
@@ -108,7 +113,7 @@ channels, then `load_tag_map()` + `build_adapter(cfg, EdgeSink(store))` and `awa
 normalisation (`m/min->ft/min`, `m3->bbl`, `kPa->psi`, ...). Samples land in `telemetry_snapshots`,
 `telemetry_events` (`*_vol`) and `encoder_consensus` (warning when any `|D_i - D_j| > 2.0 ft`).
 * Modbus TCP: holding/input registers, `ABCD/CDAB/BADC/DCBA`, scale/offset, block batching.
-* OPC UA: security policy/mode, poll or subscription, Bad-quality samples are logged and excluded from consensus.
+* OPC UA: pinned server certificate, client certificate/key, poll or subscription, Bad-quality samples are logged and excluded from consensus. Use server-side read-only credentials.
 * WITS0 (TCP `&&`/`!!` frames, codes such as 0108/0112/0113/0121) and WITSML XML/JSON via `ingest_witsml`.
 Simulators live in `tests/edge/simulators.py`; run `pytest tests/edge` (needs `asyncua`, `pyyaml`).
 Not yet validated against physical PLCs.

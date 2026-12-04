@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 import logging
+from urllib.parse import urlsplit
 from typing import Dict, List
 
 from asyncua import Client
-from asyncua.ua import StatusCodes
 
 from .base import BaseDaqAdapter, Reading
 
@@ -20,11 +20,41 @@ def quality_good(status_code) -> bool:
 class OpcUaAdapter(BaseDaqAdapter):
     protocol = "opcua"
 
+    def _validate_connection(self) -> None:
+        c = self.config.connection
+        endpoint = c.get("endpoint", "")
+        parsed = urlsplit(endpoint)
+        if parsed.scheme != "opc.tcp" or not parsed.hostname:
+            raise ValueError("OPC UA endpoint must be an opc.tcp URL with a hostname")
+        policy = c.get("security_policy")
+        if not policy:
+            raise ValueError("OPC UA security_policy must be configured explicitly")
+        if policy == "None":
+            if parsed.hostname not in ("localhost", "127.0.0.1", "::1") or not c.get("allow_insecure_localhost"):
+                raise ValueError("unsecured OPC UA is allowed only for explicitly enabled localhost testing")
+        else:
+            if policy not in ("Basic256Sha256", "Aes128Sha256RsaOaep", "Aes256Sha256RsaPss"):
+                raise ValueError(f"unsupported OPC UA security policy: {policy!r}")
+            if not all(c.get(key) for key in ("client_cert", "client_key", "server_cert")):
+                raise ValueError("OPC UA secure connections require client_cert, client_key, and pinned server_cert")
+            if c.get("security_mode", "SignAndEncrypt") not in ("Sign", "SignAndEncrypt"):
+                raise ValueError("OPC UA security_mode must be 'Sign' or 'SignAndEncrypt'")
+        if bool(c.get("username")) != bool(c.get("password")):
+            raise ValueError("OPC UA username and password must be configured together")
+        mode = c.get("mode", "poll")
+        if mode not in ("poll", "subscribe"):
+            raise ValueError("OPC UA mode must be 'poll' or 'subscribe'")
+        if mode == "subscribe" and int(c.get("publish_ms", 250)) < 1:
+            raise ValueError("OPC UA publish_ms must be positive")
+        if any(not tag.source.get("node_id") for tag in self.config.tags):
+            raise ValueError("each OPC UA tag requires a node_id")
+
     async def connect(self) -> None:
         c = self.config.connection
+        self._validate_connection()
         self._client = Client(c["endpoint"], timeout=float(c.get("timeout_s", 4.0)))
-        policy = c.get("security_policy")  # e.g. "Basic256Sha256", mode "SignAndEncrypt"
-        if policy and policy != "None":
+        policy = c["security_policy"]
+        if policy != "None":
             await self._client.set_security_string(
                 f"{policy},{c.get('security_mode', 'SignAndEncrypt')},{c['client_cert']},{c['client_key']}"
                 + (f",{c['server_cert']}" if c.get("server_cert") else ""))
