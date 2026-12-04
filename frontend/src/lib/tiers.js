@@ -105,16 +105,40 @@ export const FEATURE_SPECS = {
 };
 
 export const tierIndex = (tier) => Math.max(0, TIER_ORDER.indexOf(normalizeTier(tier)));
-export const tierHasAccess = (tier, featureId) => {
+
+/**
+ * FREE_TESTING: everything below Fleet / Enterprise is free while testing. This is the single shared
+ * constant (REACT_APP_FREE_TESTING at build time). When the signed-in user's /auth/me or /me/tier response
+ * carries `free_testing`, the server value wins so the UI always matches what the API enforces.
+ * The flag only changes what the gates compare against; it never changes a user's real plan.
+ * Turn it off (unset / false) to restore plan-based behaviour exactly.
+ */
+export const FREE_TESTING = ["1", "true", "yes", "on"].includes(String(process.env.REACT_APP_FREE_TESTING || "").trim().toLowerCase());
+// Highest tier the flag can grant. Fleet / Enterprise stay paid and gated.
+export const FREE_TESTING_CEILING = TIER_FIELD_PILOT;
+
+const PLAN_TO_TIER = { workbook_pro: TIER_PRO, field_pilot: TIER_FIELD_PILOT, aegis_fleet: TIER_FLEET };
+export const userTier = (user) => normalizeTier(user?.tier || PLAN_TO_TIER[user?.effective_plan] || user?.effective_plan);
+export const freeTestingFor = (user, override) => override ?? (typeof user?.free_testing === "boolean" ? user.free_testing : FREE_TESTING);
+export const accessTier = (tier, freeTesting = FREE_TESTING) =>
+  freeTesting && tierIndex(tier) < tierIndex(FREE_TESTING_CEILING) ? FREE_TESTING_CEILING : normalizeTier(tier);
+
+export const tierHasAccess = (tier, featureId, freeTesting = FREE_TESTING) => {
   const spec = FEATURE_SPECS[featureId];
-  return Boolean(spec && tierIndex(tier) >= tierIndex(spec.minTier));
+  return Boolean(spec && tierIndex(accessTier(tier, freeTesting)) >= tierIndex(spec.minTier));
 };
-export const tierShowsLockedTeaser = (tier, featureId) => {
+/** The one client-side gate: may `user` use `featureId` right now? */
+export const canAccess = (featureId, user, freeTesting) => tierHasAccess(userTier(user), featureId, freeTestingFor(user, freeTesting));
+/** Pro-level services (what `isProUser` used to mean), honouring FREE_TESTING. */
+export const hasProAccess = (user, freeTesting) => tierIndex(accessTier(userTier(user), freeTestingFor(user, freeTesting))) >= tierIndex(TIER_PRO);
+export const tierShowsLockedTeaser = (tier, featureId, freeTesting = FREE_TESTING) => {
   const spec = FEATURE_SPECS[featureId];
-  return Boolean(spec && !tierHasAccess(tier, featureId) && spec.visibility === "teaser");
+  return Boolean(spec && !tierHasAccess(tier, featureId, freeTesting) && spec.visibility === "teaser");
 };
-export const tierHidesCompletely = (tier, featureId) => {
+export const tierHidesCompletely = (tier, featureId, freeTesting = FREE_TESTING) => {
   const spec = FEATURE_SPECS[featureId];
-  return Boolean(spec && !tierHasAccess(tier, featureId) && spec.visibility === "hidden");
+  return Boolean(spec && !tierHasAccess(tier, featureId, freeTesting) && spec.visibility === "hidden");
 };
 export const minTierFor = (featureId) => FEATURE_SPECS[featureId]?.minTier || TIER_PRO;
+/** Paid tiers that stay paid under FREE_TESTING. */
+export const isPaidWhileTesting = (tier) => tierIndex(tier) > tierIndex(FREE_TESTING_CEILING);

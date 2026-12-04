@@ -67,7 +67,7 @@ export function TierProtectedRoute({ feature, children }) {
 
 /** Floating upgrade modal shown via `promptUpgrade(featureId)`. */
 export function UpgradeModal() {
-  const { upgradeFor, dismissUpgrade, featureLabel } = useTier();
+  const { upgradeFor, dismissUpgrade, featureLabel, freeTesting } = useTier();
   const navigate = useNavigate();
   if (!upgradeFor) return null;
   const minT = minTierFor(upgradeFor);
@@ -81,7 +81,7 @@ export function UpgradeModal() {
       <div className="w-full max-w-md bg-[#0F172A] border border-white/15 rounded-xl shadow-2xl overflow-hidden text-slate-100">
         <div className="px-4 py-3 border-b border-white/10 flex items-center gap-2">
           <Crown className="w-4 h-4" style={{ color: spec?.accent }} />
-          <div className="text-sm font-bold uppercase tracking-wider">Upgrade required</div>
+          <div className="text-sm font-bold uppercase tracking-wider">{freeTesting ? "Fleet Enterprise feature" : "Upgrade required"}</div>
           <button
             data-testid="upgrade-modal-close"
             onClick={dismissUpgrade}
@@ -96,6 +96,7 @@ export function UpgradeModal() {
             <Sparkles className="w-3 h-3" style={{ color: spec?.accent }} />
             Included in <b style={{ color: spec?.accent }}>{spec?.label}</b> and above.
           </div>
+          {freeTesting && <div data-testid="upgrade-modal-testing-note" className="text-xs text-emerald-300">Everything else is free while we test. No payment details needed.</div>}
           <div className="rounded-lg bg-white/5 border border-white/10 p-3 mt-2">
             <div className="text-[11px] uppercase tracking-wider font-bold text-slate-400">{spec?.label}</div>
             <div className="text-[11px] text-slate-500 mb-2">{spec?.tagline}</div>

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useMemo, useState, useCallback, useEffect } from "react";
 import axios from "axios";
 import { api, configureRefresh } from "../api/client";
+import { hasProAccess } from "../lib/tiers";
 
 const DEFAULT_BACKEND_ORIGIN = "http://localhost:8000";
 
@@ -146,7 +147,6 @@ export const isFleetUser = (user) => effectivePlan(user) === "aegis_fleet";
 // The core workbook and emergency SOPs are available on every authenticated plan.
 export const hasWorkbookAccess = (user) => Boolean(user);
 
-export const isProUser = (user) => {
-  if (!user) return false;
-  return ["workbook_pro", "field_pilot", "aegis_fleet"].includes(effectivePlan(user));
-};
+// Pro-level access, which includes everyone while FREE_TESTING is on. Use isPaidUser for "has a paid plan".
+export const isProUser = (user) => !!user && hasProAccess(user);
+export const isPaidUser = (user) => ["workbook_pro", "field_pilot", "aegis_fleet"].includes(effectivePlan(user));

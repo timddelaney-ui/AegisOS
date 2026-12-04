@@ -74,6 +74,20 @@ const TUTORIAL_SLIDES = {
   ],
 };
 
+// Shown instead of the Free / Pro / Field Pilot slides while FREE_TESTING is on.
+const TESTING_SLIDES = [
+  {
+    title: "Welcome to Aegis OS · free testing",
+    body: "Everything except Fleet Enterprise is free while we test, including crew tools, links and live rig screens. No payment details are needed.",
+    bullet: ["Free, Pro and Field Pilot features included", "Fleet Enterprise stays a paid plan", "Your plan and billing are not changed"],
+  },
+  {
+    title: "Share a link in two taps",
+    body: "Use Create link on the Job screen to share live readings with your crew or a guest. Fleet management controls remain with Fleet Enterprise.",
+    bullet: null,
+  },
+];
+
 export function useTierTutorial() {
   const { loaded, tier } = useTier();
   const [open, setOpen] = useState(false);
@@ -88,8 +102,11 @@ export function useTierTutorial() {
 }
 
 export default function TierTutorial({ open, onClose }) {
-  const { tier } = useTier();
-  const slides = useMemo(() => TUTORIAL_SLIDES[tier] || TUTORIAL_SLIDES[TIER_PERSONAL], [tier]);
+  const { tier, freeTesting } = useTier();
+  const slides = useMemo(
+    () => (freeTesting && tier !== TIER_FLEET ? TESTING_SLIDES : TUTORIAL_SLIDES[tier] || TUTORIAL_SLIDES[TIER_PERSONAL]),
+    [tier, freeTesting],
+  );
   const [i, setI] = useState(0);
   const spec = TIER_SPECS[tier] || TIER_SPECS[TIER_PERSONAL];
   const navigate = useNavigate();

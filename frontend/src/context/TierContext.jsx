@@ -4,7 +4,9 @@ import { useAuth, API } from "./AuthContext";
 import {
   TIER_PERSONAL,
   normalizeTier,
-  tierHasAccess,
+  FREE_TESTING,
+  accessTier,
+  canAccess as canAccessFeature,
   tierShowsLockedTeaser,
   tierHidesCompletely,
   minTierFor,
@@ -20,10 +22,18 @@ export const useTier = () => {
   return ctx;
 };
 
+/** Safe outside a TierProvider (public pages, isolated tests): falls back to the build-time flag. */
+export const useFreeTesting = () => {
+  const ctx = useContext(TierContext);
+  return ctx ? ctx.freeTesting : FREE_TESTING;
+};
+
 export const TierProvider = ({ children }) => {
   const { user, loading: authLoading } = useAuth();
   const [tier, setTier] = useState(TIER_PERSONAL);
   const [betaUnlock, setBetaUnlock] = useState(false);
+  // Server-reported FREE_TESTING wins over the build constant so the UI matches what the API enforces.
+  const [freeTesting, setFreeTesting] = useState(FREE_TESTING);
   const [loaded, setLoaded] = useState(false);
   const [upgradeFor, setUpgradeFor] = useState(null);
 
@@ -31,6 +41,7 @@ export const TierProvider = ({ children }) => {
     if (!user) {
       setTier(TIER_PERSONAL);
       setBetaUnlock(false);
+      setFreeTesting(FREE_TESTING);
       setLoaded(true);
       return;
     }
@@ -40,11 +51,14 @@ export const TierProvider = ({ children }) => {
       const nextTier = normalizeTier(data?.tier || data?.effective_plan);
       setTier(nextTier);
       setBetaUnlock(Boolean(data?.beta_unlock));
-      setState(`offline_tier:${user.user_id}`, { tier: nextTier, betaUnlock: Boolean(data?.beta_unlock) });
+      const nextFreeTesting = typeof data?.free_testing === "boolean" ? data.free_testing : FREE_TESTING;
+      setFreeTesting(nextFreeTesting);
+      setState(`offline_tier:${user.user_id}`, { tier: nextTier, betaUnlock: Boolean(data?.beta_unlock), freeTesting: nextFreeTesting });
     } catch (e) {
       const saved = !e.response ? getStateSync(`offline_tier:${user.user_id}`, null) : null;
       setTier(saved ? normalizeTier(saved.tier) : TIER_PERSONAL);
       setBetaUnlock(!!saved?.betaUnlock);
+      setFreeTesting(typeof saved?.freeTesting === "boolean" ? saved.freeTesting : FREE_TESTING);
     } finally {
       setLoaded(true);
     }
@@ -56,18 +70,18 @@ export const TierProvider = ({ children }) => {
   }, [authLoading, refresh]);
 
   const canAccess = useCallback(
-    (featureId) => tierHasAccess(tier, featureId),
-    [tier],
+    (featureId) => canAccessFeature(featureId, { tier }, freeTesting),
+    [tier, freeTesting],
   );
 
   const showsLockedTeaser = useCallback(
-    (featureId) => tierShowsLockedTeaser(tier, featureId),
-    [tier],
+    (featureId) => tierShowsLockedTeaser(tier, featureId, freeTesting),
+    [tier, freeTesting],
   );
 
   const hidesCompletely = useCallback(
-    (featureId) => tierHidesCompletely(tier, featureId),
-    [tier],
+    (featureId) => tierHidesCompletely(tier, featureId, freeTesting),
+    [tier, freeTesting],
   );
 
   const promptUpgrade = useCallback((featureId) => setUpgradeFor(featureId), []);
@@ -76,6 +90,8 @@ export const TierProvider = ({ children }) => {
   const value = useMemo(
     () => ({
       tier,
+      freeTesting,
+      accessTier: accessTier(tier, freeTesting),
       betaUnlock,
       loaded,
       refresh,
@@ -88,7 +104,7 @@ export const TierProvider = ({ children }) => {
       promptUpgrade,
       dismissUpgrade,
     }),
-    [tier, betaUnlock, loaded, refresh, canAccess, showsLockedTeaser, hidesCompletely, upgradeFor, promptUpgrade, dismissUpgrade],
+    [tier, freeTesting, betaUnlock, loaded, refresh, canAccess, showsLockedTeaser, hidesCompletely, upgradeFor, promptUpgrade, dismissUpgrade],
   );
 
   return <TierContext.Provider value={value}>{children}</TierContext.Provider>;
