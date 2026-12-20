@@ -45,7 +45,7 @@ export const TOOL_REGISTRY = [
   tool("manager", "Manager Dashboard", "/manager", "crew", LayoutDashboard, { feature: "manager_dashboard", roles: leaders, legacyHub: false }),
   tool("executive", "Executive Dashboard", "/executive", "operations", LayoutDashboard, { feature: "exec_dashboard", roles: leaders, legacyHub: false }),
   tool("unified-platform", "Unified Aegis Platform", "/unified-platform", "operations", LayoutDashboard, { feature: "fleet_assignments", roles: crewRoles, legacyHub: false }),
-  tool("shadow", "Shadow Mode Verification", "/shadow", "engineering", ScanEye, { feature: "shadow_mode", roles: crewRoles, legacyHub: false }),
+  tool("shadow", "Shadow trials · Unverified", "/shadow", "engineering", ScanEye, { feature: "shadow_mode", roles: crewRoles, legacyHub: false }),
   tool("handover", "Shift-end Handover", "/job?handover=1", "operations", Mail, { feature: "handover", roles: crewRoles, phases: ["handover"], legacyHub: false, section: "job" }),
   tool("training", "Training Mode", "#training", "resources", GraduationCap, { feature: "training", group: "support" }),
   tool("redeem", "Redeem Access Code", "#redeem", "resources", Ticket, { group: "support" }),

@@ -62,6 +62,10 @@ class SQLiteOutbox:
                 "ON telemetry_events(status, next_attempt_at, created_at)"
             )
             self._db.execute(
+                "CREATE INDEX IF NOT EXISTS telemetry_claim_order "
+                "ON telemetry_events(created_at, event_id, next_attempt_at) WHERE status='pending'"
+            )
+            self._db.execute(
                 "UPDATE telemetry_events SET status='pending' WHERE status='inflight'"
             )
             self._db.commit()
@@ -128,7 +132,7 @@ class SQLiteOutbox:
             self._db.execute("BEGIN IMMEDIATE")
             try:
                 row = self._db.execute(
-                    "SELECT event_id, payload, attempts FROM telemetry_events "
+                    "SELECT event_id, payload, attempts FROM telemetry_events INDEXED BY telemetry_claim_order "
                     "WHERE status='pending' AND next_attempt_at <= ? "
                     "ORDER BY created_at, event_id LIMIT 1",
                     (time.time(),),

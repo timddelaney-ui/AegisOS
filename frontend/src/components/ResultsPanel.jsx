@@ -5,7 +5,6 @@ import {
   AlertOctagon,
   BookOpen,
   Info,
-  CheckCircle2,
 } from "lucide-react";
 import { useUnits } from "../context/UnitContext";
 
@@ -26,6 +25,7 @@ const warningStyle = {
 
 const ResultsPanel = ({ data }) => {
   const units = useUnits();
+  const [confirmed, setConfirmed] = React.useState(null);
   if (!data) return null;
   const unitSystem = units.isMetric ? "SI" : "API";
   const { results = [], warnings = [], formula, reference } = data;
@@ -35,15 +35,9 @@ const ResultsPanel = ({ data }) => {
       {/* Header */}
       <div className="px-3 py-2 border-b border-[#D4D4D4] flex items-center gap-2 bg-[#F8F9FA]">
         <Calculator className="w-3.5 h-3.5 text-[#FF6B1A]" strokeWidth={2.5} />
-        <span className="text-[11px] font-bold text-[#FF6B1A] uppercase tracking-wide">
-          Calculated Results
+        <span className="text-sm font-bold text-[#8A3000]">
+          Decision support only
         </span>
-        {warnings.length === 0 && results.length > 0 && (
-          <span className="ml-auto text-[10px] text-[#C44A08] font-semibold flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3" strokeWidth={3} />
-            Within safe limits
-          </span>
-        )}
       </div>
 
       {/* Warnings first */}
@@ -66,7 +60,12 @@ const ResultsPanel = ({ data }) => {
       )}
 
       {/* Results table */}
-      <table className="w-full border-collapse">
+      {results.length > 0 && <label className="flex items-center min-h-12 gap-3 px-3 text-sm text-slate-900">
+        <input type="checkbox" className="h-6 w-6" checked={confirmed === data}
+          onChange={event => setConfirmed(event.target.checked ? data : null)} />
+        I confirm the inputs and units. Show estimates, not operating limits.
+      </label>}
+      {confirmed === data && <table className="w-full border-collapse">
         <tbody>
           {results.map((r) => (
             <tr
@@ -93,7 +92,7 @@ const ResultsPanel = ({ data }) => {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table>}
 
       {/* Formula & Reference footer */}
       {(formula || reference) && (
@@ -115,9 +114,8 @@ const ResultsPanel = ({ data }) => {
 
       {/* Legal footer */}
       <div className="px-3 py-1.5 bg-[#FFFBEB] border-t border-[#F5E5A0]">
-        <p className="text-[9px] text-[#856404] leading-tight">
-          <strong>Advisory only.</strong> These calculations use industry-standard
-          formulas and safe-limit rules of thumb. They do <strong>not</strong> replace
+        <p className="text-sm text-[#6B5200]">
+          No warning does not imply approval. Estimates do <strong>not</strong> replace
           engineered job programs, well-specific procedures, or licensee approvals.
           Verify against your string fatigue log, wellhead ratings, and site ERP.
         </p>

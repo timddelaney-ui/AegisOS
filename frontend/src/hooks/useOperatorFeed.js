@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { API } from "../context/AuthContext";
 import { SEED_TELEMETRY, simTick, fromDaqSample } from "../lib/operatorConfig";
@@ -8,12 +8,13 @@ const LIVE_POLL_MS = 2000;
 const LIVE_RECONNECT_MS = 5000;
 const MAX_HISTORY_SAMPLES = 180;
 const isFresh = (sample) => {
-  const timestamp = sample?.created_at || "";
+  const timestamp = sample?.source === "mqtt" ? sample.ts : sample?.created_at;
+  if (typeof timestamp !== "string" || !timestamp) return false;
   const parsed = Date.parse(/Z|[+-]\d\d:??\d\d$/.test(timestamp) ? timestamp : `${timestamp}Z`);
-  return Number.isFinite(parsed) && Date.now() - parsed < 5000;
+  const age = Date.now() - parsed;
+  return age >= 0 && age < 5000;
 };
 
-// Extracted from MainOperatorScreen: feed timing, freshness and physics remain unchanged.
 export function useOperatorFeed({ rigId, feedMode, minFt, maxFt, enabled = true }) {
   const [telemetry, setTelemetry] = useState(SEED_TELEMETRY);
   const [liveStale, setLiveStale] = useState(false);
@@ -21,6 +22,13 @@ export function useOperatorFeed({ rigId, feedMode, minFt, maxFt, enabled = true 
   const [isSimRunning, setIsSimRunning] = useState(true);
   const [lastLiveSample, setLastLiveSample] = useState(null);
   const historyRef = useRef([]);
+  // Observe raw frames before React batches updates or the cockpit fills missing channels.
+  const observers = useRef(new Set());
+  const observeSnapshots = useCallback((fn) => {
+    const listeners = observers.current;
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  }, []);
   const push = (next) => { historyRef.current = [...historyRef.current.slice(-(MAX_HISTORY_SAMPLES - 1)), next]; return next; };
 
   useEffect(() => {
@@ -43,8 +51,11 @@ export function useOperatorFeed({ rigId, feedMode, minFt, maxFt, enabled = true 
     let staleTimer = null;
     let lastReceivedAt = 0;
     let lastAcceptedTimestampMs = -Infinity;
+    const interrupt = () => observers.current.forEach(fn => fn(null));
     const acceptSample = (sample) => {
       if (cancelled) return;
+      if (sample?.source === "mqtt" && (sample.kind !== "telemetry_snapshots" ||
+          sample.rig_id !== rigId || sample.is_historical_sync !== 0)) return;
       if (sample && isFresh(sample)) {
         const timestampMs = Date.parse(sample.event_at ?? sample.ts ?? sample.created_at ?? "");
         if (Number.isFinite(timestampMs) && timestampMs < lastAcceptedTimestampMs) return;
@@ -76,7 +87,7 @@ export function useOperatorFeed({ rigId, feedMode, minFt, maxFt, enabled = true 
     const connect = () => {
       if (cancelled) return;
       if (isOffline()) { reconnectTimer = setTimeout(connect, LIVE_RECONNECT_MS); return; }
-      const wsUrl = new URL(`${API}/liveops/ws`);
+      const wsUrl = new URL(`${API}/liveops/ws`, window.location.href);
       wsUrl.protocol = wsUrl.protocol === "https:" ? "wss:" : "ws:";
       if (rigId) wsUrl.searchParams.set("rig_id", rigId);
       try {
@@ -91,21 +102,30 @@ export function useOperatorFeed({ rigId, feedMode, minFt, maxFt, enabled = true 
         if (pollTimer !== null) { clearInterval(pollTimer); pollTimer = null; }
       };
       socket.onmessage = (event) => {
+        if (cancelled || event.target !== socket) return;
         let message;
         try { message = JSON.parse(event.data); }
         catch (error) { console.debug("[Operator] invalid live WebSocket message", error?.message); return; }
-        if (message.type === "telemetry") acceptSample(message.sample);
-        if (message.type === "resync_required") { setLiveStale(true); socket?.close(); }
+        if (message.type === "telemetry") {
+          const sample = message.sample;
+          if (sample?.source === "mqtt" && sample.kind === "telemetry_snapshots") {
+            observers.current.forEach(fn => fn(sample));
+          }
+          acceptSample(sample);
+        }
+        if (message.type === "resync_required") { interrupt(); setLiveStale(true); socket?.close(); }
       };
       socket.onerror = () => socket?.close();
       socket.onclose = () => {
         if (cancelled) return;
+        interrupt();
         startPolling();
         reconnectTimer = setTimeout(connect, LIVE_RECONNECT_MS);
       };
     };
     // Transient drops only pause the feed; auth state is never touched here.
     const onOffline = () => {
+      interrupt();
       if (pollTimer !== null) { clearInterval(pollTimer); pollTimer = null; }
       setLiveStale(true);
     };
@@ -132,6 +152,6 @@ export function useOperatorFeed({ rigId, feedMode, minFt, maxFt, enabled = true 
       socket?.close();
     };
   }, [enabled, feedMode, rigId]);
-  return useMemo(() => ({ telemetry, setTelemetry, liveStale, playbackSpeed, setPlaybackSpeed, isSimRunning, setIsSimRunning, historyRef, lastLiveSample }),
-    [telemetry, liveStale, playbackSpeed, isSimRunning, lastLiveSample]);
+  return useMemo(() => ({ telemetry, setTelemetry, liveStale, playbackSpeed, setPlaybackSpeed, isSimRunning, setIsSimRunning, historyRef, lastLiveSample, observeSnapshots }),
+    [telemetry, liveStale, playbackSpeed, isSimRunning, lastLiveSample, observeSnapshots]);
 }

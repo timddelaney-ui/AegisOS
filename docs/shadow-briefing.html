@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Aegis OS | Read-only shadow trial proposal</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#102839;color:#f6fafc;font:clamp(17px,1.65vw,26px)/1.45 system-ui,sans-serif}
+nav,section{padding:1rem max(5vw,calc((100vw - 1180px)/2))}
+nav{position:sticky;top:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.3rem;background:#081c28;border-bottom:1px solid #477383;font-size:.78em}
+nav strong{color:#ffda85}
+a{display:inline-block;color:#a5f3e4;padding:.55em .4em;text-underline-offset:.3em}
+section{min-height:90vh;display:flex;flex-direction:column;justify-content:center;scroll-margin-top:5rem;padding-block:3rem}
+section:nth-child(even){background:#153549}
+h1,h2{font-size:clamp(2rem,4.7vw,4.4rem);line-height:1.08;letter-spacing:-.03em;margin:.35em 0;max-width:22ch}
+p{margin:.5em 0;max-width:72ch}
+small{color:#9ceadd;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.callout{border-left:5px solid #ffda85;padding:.4em 1em;margin-top:1em;color:#ffedc6}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:1em;margin:1em 0}
+.grid div{padding:1em;background:#081c28;border-top:3px solid #77d9ca}
+.grid b{display:block;color:#a5f3e4;margin-bottom:.4em}
+table{border-collapse:collapse;font-size:.9em;font-variant-numeric:tabular-nums;margin:.8em 0}
+th,td{padding:.55em;text-align:right;border-bottom:1px solid #658395}
+th{color:#a5f3e4}th:first-child,td:first-child{text-align:left}
+tbody tr:last-child{color:#ffda85}
+@media(max-width:600px){nav{font-size:14px}section{scroll-margin-top:7rem}table{font-size:14px}th,td{padding:.5em .15em}}
+@media print{
+@page{size:landscape;margin:12mm}
+body{font-size:15pt}nav{display:none}section{min-height:0;padding:0;break-after:page}
+section:before{content:"AEGIS OS   /   SYNTHETIC EXAMPLE   /   UNVERIFIED";font-weight:bold;margin-bottom:1em}
+section:last-child{break-after:auto}h1,h2{font-size:30pt}
+*{color:black!important;background:white!important;border-color:#555!important}
+}
+</style>
+<nav aria-label="Briefing">
+  <strong>AEGIS OS · SYNTHETIC · UNVERIFIED</strong>
+  <div><a href="#ask">Proposal</a> <a href="#scope">Scope</a> <a href="#example">Example</a> <a href="#review">Decision</a></div>
+</nav>
+<main>
+<section id="ask">
+  <small>01 / Coiled tubing · field review</small>
+  <h1>Can we record one job without changing how the crew runs it?</h1>
+  <p>We propose a read-only shadow trial. Aegis would record an approved copy of rig signals alongside the existing systems. After the job, we would compare the files and account for discrepancies.</p>
+  <p class="callout">The crew keeps its normal displays, procedures and authority. No Aegis instructions, control outputs or operating decisions. No rig connection today.</p>
+</section>
+<section id="scope">
+  <small>02 / Proposed boundaries</small>
+  <h2>One run. A defined set of signals.</h2>
+  <div class="grid">
+    <div><b>Before</b>Agree on depth, speed, pressures and pipe load where equivalent. Confirm units, datum, sign, clock offsets and calibration. Set review criteria before seeing results.</div>
+    <div><b>During</b>Use only a site-approved isolated feed. A designated observer monitors capture quality. Stop observation for any site request, interference, data gap or disputed mapping.</div>
+    <div><b>After</b>Preserve originals locally. Compare one authorized reference at a time. Report missing, ambiguous and delayed samples as well as differences.</div>
+  </div>
+  <p>No access to control functions. A bench rehearsal must demonstrate isolation, dropout handling and recovery before any field connection.</p>
+</section>
+<section id="example">
+  <small>03 / Synthetic depth example · not field results</small>
+  <h2>Three pairs. One missed reading.</h2>
+  <p>Illustrative alignment window: ±100 ms, unique pairs only. Times are seconds from the same start. The difference is Aegis minus reference.</p>
+  <table aria-label="Synthetic comparison of depth in feet">
+    <thead><tr><th>Aegis<br>time (s)</th><th>Ref.<br>time (s)</th><th>Aegis<br>(ft)</th><th>Ref.<br>(ft)</th><th>Difference<br>(ft)</th></tr></thead>
+    <tbody>
+      <tr><td>0.000</td><td>0.000</td><td>0</td><td>0</td><td>0</td></tr>
+      <tr><td>1.000</td><td>1.100</td><td>11</td><td>10</td><td>+1</td></tr>
+      <tr><td>2.000</td><td>2.000</td><td>18</td><td>20</td><td>−2</td></tr>
+      <tr><td>Missing</td><td>3.000</td><td>—</td><td>30</td><td>Unpaired</td></tr>
+    </tbody>
+  </table>
+  <p><b>Mean absolute difference: 1 ft. Largest difference in magnitude: 2 ft.</b> Only three of four reference readings were paired. One paired edge record was marked for historical sync; its presence does not prove live delivery.</p>
+  <p class="callout">Investigate the missing sample and timing offset. Do not substitute a zero or treat the example as a field tolerance.</p>
+</section>
+<section id="review">
+  <small>04 / Permission requested · decision support only</small>
+  <h2>Will you sponsor a supervised shadow trial?</h2>
+  <p>We need a site sponsor, an operations and network review, and a qualified engineer to agree on the comparison criteria. Please identify one candidate run and which anonymized exports we may use.</p>
+  <p>We will return a discrepancy log, sample counts, timing offsets, error summaries and unresolved questions. The site sets who can see the files and when they must be deleted.</p>
+  <p class="callout">Agreement on a shared sensor tests recording fidelity, not sensor accuracy. This trial cannot establish fatigue life, stress limits or hydraulic accuracy. All results remain UNVERIFIED pending qualified review.</p>
+  <p><b>Today's decision:</b> permission to plan the bench rehearsal. Written site and OT approval is a separate requirement before connecting.</p>
+</section>
+</main>
+</html>

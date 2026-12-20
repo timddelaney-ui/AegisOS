@@ -96,10 +96,10 @@ const PressureDepthPlot = ({
   const poreAtTVD = data.pore[data.pore.length - 1];
   const fracAtTVD = data.frac[data.frac.length - 1];
   let dotColor = "#FF6B1A"; // in window
-  let dotLabel = "In window";
+  let dotLabel = "Between estimates";
   if (bhpAtTVD != null) {
-    if (bhpAtTVD > fracAtTVD) { dotColor = "#C00000"; dotLabel = "Above frac — loss risk"; }
-    else if (bhpAtTVD < poreAtTVD) { dotColor = "#C36600"; dotLabel = "Below pore — flowing"; }
+    if (bhpAtTVD >= fracAtTVD) { dotColor = "#C00000"; dotLabel = "At or above fracture estimate"; }
+    else if (bhpAtTVD < poreAtTVD) { dotColor = "#C36600"; dotLabel = "Below pore estimate"; }
   }
 
   return (
@@ -110,7 +110,7 @@ const PressureDepthPlot = ({
             <LineChart className="w-4 h-4 text-[#FF6B1A]" />
             Operating window — Pressure vs TVD
           </h3>
-          <p className="text-[11px] text-[#595959]">Green band = safe window (pore ≤ BHP ≤ frac). {isUBD ? "UBD: BHP should sit left of pore line." : "Balanced: BHP inside green band."}</p>
+          <p className="text-sm text-[#595959]">Linear illustration between endpoints. Shading shows estimated gradients, not operating limits.</p>
         </div>
         {bhpAtTVD != null && (
           <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase px-2 py-1 rounded-full" style={{ backgroundColor: dotColor, color: "white" }}>

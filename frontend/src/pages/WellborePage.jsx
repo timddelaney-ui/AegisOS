@@ -5,9 +5,7 @@ import { toast } from "sonner";
 import { Upload, Users, Plus } from "lucide-react";
 import { Phase1PageHeader } from "../components/Phase1Header";
 import { useAuth, API } from "../context/AuthContext";
-import { useCurrentDepth } from "../context/ActiveReelContext";
 import { useActiveJobSelection, useJobActions } from "../context/ActiveJobContext";
-import { useJobPrefill } from "../hooks/useJobPrefill";
 import { getStateSync, setState } from "../lib/fieldStore";
 import { isSupervisorOrHigher, isGuest } from "../lib/roles";
 import ShareLinksButton from "../components/ShareLinksButton";
@@ -27,10 +25,8 @@ const errorMessage = (error, fallback) => typeof error?.response?.data?.detail =
 export default function WellborePage() {
   const { user } = useAuth();
   const u = useOperatorUnits();
-  const { currentDepth, setCurrentDepth } = useCurrentDepth();
   const job = useActiveJobSelection();
   const { updateJob } = useJobActions();
-  const seed = useJobPrefill();
   const canUpload = !isGuest(user) && (!user?.team_id || isSupervisorOrHigher(user));
   const surveysKey = `api_cache:${user?.user_id}:/surveys:{}`;
   const [surveys, setSurveys] = useState(() => {
@@ -42,7 +38,7 @@ export default function WellborePage() {
   const [file, setFile] = useState(null);
   const [wellName, setWellName] = useState(job.well.name);
   const [uploading, setUploading] = useState(false);
-  const [depth, setDepth] = useState(seed.depthFt ?? currentDepth ?? 14233);
+  const [inspection, setInspection] = useState(null);
   const [view, setView] = useState("3d");
   const [command, setCommand] = useState(null);
   const [orbit, setOrbit] = useState(false);
@@ -54,13 +50,15 @@ export default function WellborePage() {
   const activeSurvey = useRef(activeId);
   activeSurvey.current = activeId;
   const [colorMode, setColorMode] = useState(() => {
-    try { return localStorage.getItem("coilaegis_wellbore_colormode") || "dls"; }
+    try { return localStorage.getItem("coilaegis_wellbore_colormode") === "Plain" ? "Plain" : "dls"; }
     catch { return "dls"; }
   });
   const survey = surveys.find((item) => item.survey_id === activeId) || DEMO_WELLBORE;
   const isDemo = survey === DEMO_WELLBORE;
   const firstMD = survey.stations[0].md_ft;
   const maxMD = surveyTD(survey);
+  const confirmed = inspection?.survey === survey && inspection.metric === u.isMetric;
+  const depth = confirmed ? inspection.depth : firstMD;
   const atBit = stationAt(survey.stations, depth);
   const plugs = useMemo(() => isDemo ? PLUGS.map((plug) => ({ ...plug, name: plug.id }))
     : plugRecords.map((plug) => ({
@@ -70,13 +68,13 @@ export default function WellborePage() {
   const refresh = useCallback(async () => {
     try {
       const { data } = await axios.get(`${API}/surveys`, { withCredentials: true });
-      const list = (Array.isArray(data.surveys) ? data.surveys : []).filter(isValidSurvey);
+      if (!Array.isArray(data.surveys)) throw new Error("Missing survey list");
+      const list = data.surveys.filter(isValidSurvey);
       setSurveys(list);
       setState(surveysKey, { data, savedAt: new Date().toISOString() });
-      setLoadError(null);
+      setLoadError(list.length === data.surveys.length ? null : "Invalid surveys hidden. Verify station order, coordinates and angles before reimporting.");
     } catch (error) {
-      console.error("[Wellbore] survey load failed", error);
-      setLoadError(errorMessage(error, "Could not load your saved surveys. The view below is a demo."));
+      setLoadError(errorMessage(error, "Saved surveys could not refresh. Cached data may be stale. Check the connection and retry."));
     }
   }, [surveysKey]);
   useEffect(() => { refresh(); }, [refresh]);
@@ -93,8 +91,6 @@ export default function WellborePage() {
     }
   }, [activeId, isDemo]);
   useEffect(() => { setPlugRecords([]); setSelectedPlug(null); setCanEditPlugs(false); setManagePlugs(false); loadPlugs(); }, [loadPlugs]);
-  useEffect(() => { setDepth((value) => Math.max(firstMD, Math.min(value, maxMD))); }, [activeId, firstMD, maxMD]);
-  useEffect(() => { if (!isDemo) setCurrentDepth(depth); }, [depth, isDemo, setCurrentDepth]);
 
   const sendCommand = (type) => {
     if (["3d", "side", "plan"].includes(type)) {
@@ -151,15 +147,15 @@ export default function WellborePage() {
 
   return (
     <div className="min-h-screen ca-console-shell text-slate-100">
-      <p className="job-muted px-3 py-2">View depth snapshot: {seed.source}. Survey geometry is not a live measurement.</p>
-      <Phase1PageHeader title="Wellbore & Plugs" subtitle="Explore the well path, locate plugs and inspect the bit."
+      <Phase1PageHeader title="Wellbore & Plugs"
         right={!isDemo && user?.team_id === survey.team_id && user?.team_id
           ? <ShareLinksButton scope="wellbore" targetId={survey.survey_id} surveyId={survey.survey_id} compact />
           : null} />
       <div className="max-w-6xl mx-auto p-3 space-y-4 pb-24">
+        <p role="note" className="text-sm text-slate-100">Decision support only. Inspection depth is local, not live bit depth.</p>
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
           <span className={isDemo ? "text-amber-300" : "text-emerald-300"}>
-            {isDemo ? "DEMO — illustrative geometry, not a live well" : `${survey.well_name} · ${survey.stations.length} survey stations`}
+          {activeId && isDemo ? "No path displayed" : isDemo ? "SYNTHETIC DEMO — simulated path and plugs, not a live well" : `${survey.well_name} · ${survey.stations.length} survey stations`}
           </span>
           <Link to="/team" className="inline-flex items-center gap-2 text-cyan-300"><Users className="w-4 h-4" />{user?.team_id ? "Manage teammates" : "Add a teammate (optional)"}</Link>
         </div>
@@ -167,27 +163,35 @@ export default function WellborePage() {
         <section className="rounded-2xl border border-slate-700 bg-[#0D1520] p-3 sm:p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-bold uppercase tracking-wider">Wellbore and plugs</h2>
-            <select aria-label="Well survey" value={survey.survey_id} onChange={(event) => selectSurvey(event.target.value)} className="max-w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs">
-              <option value={DEMO_WELLBORE.survey_id}>Demo horizontal well</option>
+            <select aria-label="Well survey" value={activeId && isDemo ? "" : survey.survey_id} onChange={(event) => selectSurvey(event.target.value)} className="min-h-12 max-w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm">
+              {activeId && isDemo && <option value="" disabled>Selected survey unavailable</option>}
+              <option value={DEMO_WELLBORE.survey_id}>{DEMO_WELLBORE.well_name}</option>
               {surveys.map((item) => <option key={item.survey_id} value={item.survey_id}>{item.well_name}</option>)}
             </select>
           </div>
+          {activeId && isDemo ? <p role="status">Selected survey unavailable. Retry loading or explicitly select the synthetic demo.</p> :
+            <label className="flex items-center gap-3 min-h-12 text-sm">
+              <input type="checkbox" className="w-6 h-6 shrink-0" checked={confirmed}
+                onChange={event => setInspection(event.target.checked ? { survey, metric: u.isMetric, depth: firstMD } : null)} />
+              I confirm the {isDemo ? "synthetic inputs" : "survey and datum"} and display units ({u.label("depth")}, {u.label("dls")}). Positions between stations are linear estimates.
+            </label>}
+          {confirmed && !(activeId && isDemo) && <>
           <ViewerToolbar view={view} orbit={orbit} onCmd={sendCommand} onOrbit={() => setOrbit((value) => !value)} />
           <div className="flex flex-wrap items-center gap-2">
-            {[["dls", "DLS"], ["Plain", "Plain"], ["drag", "Contact index"], ["combined", "Combined"]].map(([id, label]) => (
+            {[["dls", "Dogleg severity"], ["Plain", "Plain"]].map(([id, label]) => (
               <button key={id} data-testid={`wellbore-colormode-${id}`} onClick={() => {
                 setColorMode(id);
                 try { localStorage.setItem("coilaegis_wellbore_colormode", id); }
                 catch (error) { console.debug("[Wellbore] color preference could not be saved", error); }
-              }} className={`rounded-lg border px-3 py-2 text-xs ${colorMode === id ? "bg-cyan-500 text-slate-950 border-cyan-500" : "border-slate-700 text-slate-300"}`}>{label}</button>
+              }} aria-pressed={colorMode === id} className={`min-h-12 rounded-lg border px-3 py-2 text-sm ${colorMode === id ? "bg-cyan-500 text-slate-950 border-cyan-500" : "border-slate-700 text-slate-300"}`}>{label}</button>
             ))}
           </div>
           <div data-testid="wellbore-canvas" className="relative h-[32rem] md:h-[38rem] rounded-xl border border-slate-700 overflow-hidden bg-[#070C14]">
-            <SurveyWellbore3D survey={survey} depthFt={depth} plugs={plugs} bitLabel={`BIT ${u.show(depth, "depth", 1)} ${u.label("depth")}`}
+            <SurveyWellbore3D survey={survey} depthFt={depth} plugs={plugs} bitLabel={`MD ${u.show(depth, "depth", 1)} ${u.label("depth")}`}
               colorMode={colorMode} fmtDepth={(md) => u.show(md, "depth", 0)} tickStepFt={tickStepFt} command={command} orbit={orbit}
               selectedPlugId={selectedPlug?.id} onSelectPlug={setSelectedPlug} />
             <div className="pointer-events-none absolute top-3 left-3 rounded-xl border border-slate-700 bg-slate-950/85 backdrop-blur p-3 text-xs space-y-1">
-              <p className="text-orange-400 font-bold uppercase">At bit{isDemo ? " · demo" : ""}</p>
+              <p className="text-orange-400 font-bold uppercase">Inspection{isDemo ? " · demo" : ""}</p>
               <p>MD <b className="font-mono">{u.show(depth, "depth", 1)} {u.label("depth")}</b></p>
               <p>TVD <b className="font-mono">{u.show(atBit.tvd_ft, "depth", 1)} {u.label("depth")}</b></p>
               <p>Incl <b className="font-mono">{atBit.inc_deg.toFixed(1)}°</b></p>
@@ -197,7 +201,7 @@ export default function WellborePage() {
           </div>
           <label className="flex flex-wrap items-center gap-3 text-xs">
             Inspect depth
-            <input aria-label="Inspect measured depth" data-testid="wellbore-depth" type="range" min={firstMD} max={maxMD} value={depth} step={1} onChange={(event) => setDepth(Number(event.target.value))} className="flex-1 min-w-[140px] accent-orange-500" />
+            <input aria-label="Inspect measured depth" aria-valuetext={`${u.show(depth, "depth", 1)} ${u.label("depth")}`} data-testid="wellbore-depth" type="range" min={firstMD} max={maxMD} value={depth} step="any" onChange={(event) => setInspection({ ...inspection, depth: Number(event.target.value) })} className="h-12 flex-1 min-w-[140px] accent-orange-500" />
             <b data-testid="wellbore-depth-display">{u.show(depth, "depth", 1)} {u.label("depth")}</b>
           </label>
           <div className="flex flex-wrap gap-3 text-xs text-slate-300">
@@ -206,16 +210,16 @@ export default function WellborePage() {
               <span className="text-emerald-400">&lt; {u.show(DLS_WARN, "dls", 1)}</span>
               <span className="text-amber-400">{u.show(DLS_WARN, "dls", 1)}–{u.show(DLS_CRIT, "dls", 1)}</span>
               <span className="text-red-400">≥ {u.show(DLS_CRIT, "dls", 1)}</span>
-            </> : colorMode === "Plain" ? <span>Plain trajectory coloring.</span>
-              : <span>Relative contact index only, not a drag-force calculation. Green &lt;25%, amber 25–50%, pink 50–75%, red ≥75%.</span>}
+            </> : <span>Plain trajectory coloring.</span>}
           </div>
-          <p className="text-[11px] text-slate-500">Drag to rotate in 3D; pinch to zoom. Tap a purple plug to inspect it. Color bands are visual guides, not operating limits.</p>
+          <p className="text-sm text-slate-200">Drag to rotate in 3D; pinch to zoom. Tap a purple plug to inspect it. Color bands are visual guides, not operating limits.</p>
           {selectedPlug && <p role="status" className="rounded-lg bg-purple-500/10 p-3 text-sm text-purple-200"><b>{selectedPlug.name}</b> · {u.show(selectedPlug.start, "depth", 1)}–{u.show(selectedPlug.end, "depth", 1)} {u.label("depth")}</p>}
           {!isDemo && <button onClick={() => setManagePlugs(true)} className="flex items-center gap-2 rounded-lg border border-purple-500/40 px-3 py-2 text-xs text-purple-200"><Plus className="w-4 h-4" />{canEditPlugs ? "Manage plugs" : "View plug records"} · {plugs.length}</button>}
+          </>}
         </section>
         {canUpload && <details className="ca-glass p-4" open={isDemo && !surveys.length}>
           <summary className="cursor-pointer text-sm font-bold"><Upload className="inline w-4 h-4 mr-2 text-orange-400" />Upload your survey</summary>
-          <p className="my-3 text-xs text-slate-400">CSV columns: <code>md_ft, inc_deg, azi_deg</code>. Depths must be feet. PDFs and job programs are not survey CSVs. {user?.team_id ? "Saved to your team workspace." : "Saved privately to your account; no team required."}</p>
+          <p className="my-3 text-sm text-slate-200">CSV: <code>md_ft, inc_deg, azi_deg</code>. Start at 0 ft and increase depth. Use inclination 0–180° and azimuth 0–360° clockwise from north. Coordinates are calculated from zero, not imported. Saving activates this survey. {user?.team_id ? "Saved to your team workspace." : "Saved privately to your account; no team required."}</p>
           <FileDropzone onFiles={(files) => setFile(files[0])} className="rounded-lg border border-dashed border-slate-600 p-3">
             <div className="flex flex-wrap gap-3">
               <input aria-label="Well name" data-testid="survey-name" value={wellName} onChange={(event) => setWellName(event.target.value)} placeholder="Well name" className="min-w-0 w-full sm:flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />

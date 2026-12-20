@@ -49,6 +49,18 @@ def _feed(client, rid, **kw):
     return client.post("/api/fatigue/feed", json=body)
 
 
+def test_missing_or_reset_ledger_is_not_evidence_of_zero_damage(client):
+    rid = _reel(client)
+    params = {"reel_id": rid}
+    assert client.get("/api/fatigue/state", params=params).json()["has_ledger"] is False
+    assert _feed(client, rid).status_code == 200
+    stored = client.get("/api/fatigue/state", params=params).json()
+    assert stored["has_ledger"] is True
+    assert stored["worst_damage"] > 0
+    assert client.post("/api/fatigue/reset", params=params).status_code == 200
+    assert client.get("/api/fatigue/state", params=params).json()["has_ledger"] is False
+
+
 def test_parse_event_at():
     now = datetime(2026, 1, 10, tzinfo=timezone.utc)
     good = (now - timedelta(hours=2)).isoformat()

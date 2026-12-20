@@ -20,7 +20,7 @@ export default function CalcPage() {
       </section>
       <div className="job-grid-cards">{tools.map((tool) => <ToolCard key={tool.id} tool={tool} />)}</div>
       <Link to={getTool("workbook").route} className="job-primary">Open Workbook</Link>
-      <p className="job-muted">Calculations and SI/IMP conversions are unchanged. Saved inputs and explicit entries take precedence over job prefills.</p>
+      <p className="job-muted">Decision support only. Confirm inputs, units and source before interpreting estimates. Saved inputs and explicit entries take precedence over job prefills.</p>
     </div>
   );
 }

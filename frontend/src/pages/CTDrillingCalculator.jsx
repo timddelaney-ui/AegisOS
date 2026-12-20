@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  ArrowLeft, Gauge, Flame, Snowflake, AlertTriangle, Info, CheckCircle2,
+  ArrowLeft, Gauge, Flame, Snowflake, AlertTriangle, Info,
   Sliders, Beaker, BookOpen, RotateCcw, Share2, Copy, Printer, ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { computeCTDrilling, fmtResult } from "../lib/ctdCalculator";
+import { convertSheetValue, parseNumericInput } from "../lib/inputSafety";
 import ExcelHeader from "../components/ExcelHeader";
 import { AdvisoryStrip } from "../components/AdvisoryDisclaimer";
 import ScenarioManager from "../components/ctd/ScenarioManager";
@@ -15,18 +16,6 @@ import AIPanel from "../components/AIPanel";
 import { useUnits } from "../context/UnitContext";
 import { useJobPrefill } from "../hooks/useJobPrefill";
 import { prefillDrillingValues } from "../lib/jobPrefill";
-
-// Conversions used only to translate user inputs into internal Imperial.
-const conv = {
-  m_to_ft: (m) => m * 3.28084,
-  mm_to_in: (mm) => mm / 25.4,
-  MPa_to_psi: (mpa) => mpa * 145.038,
-  Lmin_to_bpm: (L) => L * 0.00628981,
-  kgm3_to_ppg: (k) => k / 119.826,
-  C_to_F: (c) => (c * 9) / 5 + 32,
-  kPa_per_m_to_psi_per_ft: (g) => g / 22.621,
-  Sm3min_to_scfm: (s) => s / 0.0283168,
-};
 
 const DEFAULT_IMP = {
   mode: "balanced",
@@ -67,47 +56,23 @@ const DEFAULT_MET = {
   q_N2_scfm: "25.5",          // Sm³/min
 };
 
-// Convert UI values → internal imperial object
-function toInternal(v, u) {
-  const num = (k) => (v[k] === "" || v[k] === null || v[k] === undefined ? null : parseFloat(v[k]));
-  if (u === "imp") {
-    return {
-      mode: v.mode,
-      tvd: num("tvd"), md: num("md"),
-      pore_grad: num("pore_grad"), frac_grad: num("frac_grad"),
-      ct_od: num("ct_od"), ct_wall: num("ct_wall"),
-      casing_id: num("casing_id"),
-      rop: num("rop"),
-      q_bpm: num("q_bpm"),
-      rho_ppg: num("rho_ppg"),
-      mu_cp: num("mu_cp"),
-      bht_F: num("bht_F"), surf_T_F: num("surf_T_F"),
-      choke_psi: num("choke_psi"),
-      target_UB_psi: num("target_UB_psi"),
-      q_N2_scfm: num("q_N2_scfm"),
-    };
+const dimensions = {
+  tvd: "ft|m", md: "ft|m", pore_grad: "psi/ft|kPa/m", frac_grad: "psi/ft|kPa/m",
+  ct_od: "in|mm", ct_wall: "in|mm", casing_id: "in|mm", rop: "ft/hr|m/hr",
+  q_bpm: "bpm|L/min", rho_ppg: "ppg|kg/m3", mu_cp: "cp|cp",
+  bht_F: "deg F|deg C", surf_T_F: "deg F|deg C", choke_psi: "psi|MPa",
+  target_UB_psi: "psi|MPa", q_N2_scfm: "scfm|Sm3/min",
+};
+
+function convertInputs(values, from, to) {
+  const converted = { mode: values.mode };
+  for (const [key, pair] of Object.entries(dimensions)) {
+    const [imp, met] = pair.split("|");
+    const { value } = parseNumericInput(values[key]);
+    converted[key] = value == null ? null : from === to ? value
+      : convertSheetValue(`(${imp})`, `(${met})`, value, to === "met");
   }
-  // Metric → Imperial
-  const n = (k, fn) => (v[k] === "" || v[k] == null ? null : fn(parseFloat(v[k])));
-  return {
-    mode: v.mode,
-    tvd: n("tvd", conv.m_to_ft),
-    md: n("md", conv.m_to_ft),
-    pore_grad: n("pore_grad", conv.kPa_per_m_to_psi_per_ft),
-    frac_grad: n("frac_grad", conv.kPa_per_m_to_psi_per_ft),
-    ct_od: n("ct_od", conv.mm_to_in),
-    ct_wall: n("ct_wall", conv.mm_to_in),
-    casing_id: n("casing_id", conv.mm_to_in),
-    rop: n("rop", conv.m_to_ft),
-    q_bpm: n("q_bpm", conv.Lmin_to_bpm),
-    rho_ppg: n("rho_ppg", conv.kgm3_to_ppg),
-    mu_cp: n("mu_cp", (x) => x),
-    bht_F: n("bht_F", conv.C_to_F),
-    surf_T_F: n("surf_T_F", conv.C_to_F),
-    choke_psi: n("choke_psi", conv.MPa_to_psi),
-    target_UB_psi: n("target_UB_psi", conv.MPa_to_psi),
-    q_N2_scfm: n("q_N2_scfm", conv.Sm3min_to_scfm),
-  };
+  return converted;
 }
 
 const Field = ({ label, hint, children, span = 1 }) => (
@@ -147,12 +112,11 @@ const warnStyle = (level) =>
 
 const EnvelopeBadge = ({ status }) => {
   const s = (status || "").toLowerCase();
-  const isOk = s.includes("within") || s === "balanced";
-  const isRisk = s.includes("loss") || s.includes("not") || s.includes("severe") || s.includes("over");
-  const cls = isRisk ? "bg-[#8B0000] text-white" : isOk ? "bg-[#FF6B1A] text-white" : "bg-[#C36600] text-white";
+  const isRisk = !s.startsWith("between");
+  const cls = isRisk ? "bg-[#8B0000] text-white" : "bg-slate-700 text-white";
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${cls}`}>
-      {isRisk ? <AlertTriangle className="w-3 h-3" /> : <CheckCircle2 className="w-3 h-3" />}
+      {isRisk ? <AlertTriangle className="w-3 h-3" /> : <Info className="w-3 h-3" />}
       {status}
     </span>
   );
@@ -171,13 +135,26 @@ const CTDrillingCalculator = () => {
 
   const switchUnits = (next) => {
     if (next === unitSystem) return;
+    const converted = convertInputs(vals, unitSystem, next);
+    const updated = { ...vals };
+    for (const key of Object.keys(dimensions)) {
+      if (parseNumericInput(vals[key]).empty) continue;
+      if (!Number.isFinite(converted[key])) {
+        toast.error("Correct invalid numbers before switching units.");
+        return;
+      }
+      updated[key] = String(Number(converted[key].toPrecision(12)));
+    }
     setUnitSystem(next);
     units.setSystem(next === "met" ? "metric" : "imperial");
-    setVals((prev) => ({ ...(next === "imp" ? DEFAULT_IMP : DEFAULT_MET), mode: prev.mode }));
+    setVals(updated);
   };
 
-  const internal = useMemo(() => toInternal(vals, unitSystem), [vals, unitSystem]);
-  const result = useMemo(() => computeCTDrilling(internal), [internal]);
+  const internal = useMemo(() => convertInputs(vals, unitSystem, "imp"), [vals, unitSystem]);
+  const [confirmed, setConfirmed] = useState(null);
+  const calculation = useMemo(() => computeCTDrilling(internal), [internal]);
+  const ready = confirmed === calculation && calculation.summary.length > 0;
+  const result = useMemo(() => ready ? calculation : { ...calculation, summary: [], detail: [] }, [ready, calculation]);
 
   const bhpVal = useMemo(() => {
     const row = result.summary?.find((r) => r.key === "bhp");
@@ -204,7 +181,7 @@ const CTDrillingCalculator = () => {
   const reset = () => setVals(unitSystem === "imp" ? DEFAULT_IMP : DEFAULT_MET);
 
   const copyReport = async () => {
-    const lines = [];
+    const lines = ["Decision support only. Verify inputs, units and the approved job program."];
     lines.push(`CT ${vals.mode === "balanced" ? "Balanced" : "Underbalanced"} Drilling Report`);
     lines.push(`Units: ${unitSystem === "imp" ? "Imperial" : "Metric"}`);
     lines.push(`TVD: ${vals.tvd}  MD: ${vals.md}`);
@@ -241,7 +218,7 @@ const CTDrillingCalculator = () => {
     try {
       await navigator.share({
         title: "CT Drilling Calculator Report",
-        text: result.summary?.map((r) => {
+        text: "Decision support only. Verify inputs, units and the approved job program.\n" + result.summary?.map((r) => {
           if (r.kind === "text") return `${r.label}: ${r.textVal}`;
           const { value, unit } = fmtResult(r.val, r.kind, unitSystem);
           return `${r.label}: ${value} ${unit}`;
@@ -290,7 +267,7 @@ const CTDrillingCalculator = () => {
         </button>
         <div className="w-px h-5 bg-[#D4D4D4]" />
         <h1 className="text-[13px] sm:text-sm font-bold text-[#262626] flex-1 truncate">
-          CT Drilling Calculator <span className="hidden sm:inline text-[#595959] font-normal">— Balanced / Underbalanced · [API RP 7G §4 · ISO 10400 / Hagedorn-Brown]</span>
+          CT Drilling Calculator <span className="hidden sm:inline text-[#595959] font-normal">— Single-phase pressure estimates</span>
         </h1>
         <button
           data-testid="ctd-ai-sop-btn"
@@ -333,13 +310,13 @@ const CTDrillingCalculator = () => {
                 <Gauge className={`w-5 h-5 ${vals.mode === "balanced" ? "text-[#C44A08]" : "text-[#595959]"}`} strokeWidth={2.4} />
                 <div>
                   <p className="text-sm font-bold text-[#262626]">Balanced / Overbalanced</p>
-                  <p className="text-[11px] text-[#595959] leading-snug">Single-phase mud. BHP ≥ pore pressure. Mud-weight window check.</p>
+                  <p className="text-sm text-[#595959]">Single-phase liquid. Compare pressure estimates.</p>
                 </div>
               </div>
             </button>
             <button
               data-testid="ctd-mode-ubd"
-              onClick={() => setMode("underbalanced")}
+              disabled
               className={`rounded-xl p-3 border-2 text-left transition-all ${
                 vals.mode === "underbalanced"
                   ? "bg-[#FDE8E8] border-[#C00000] shadow-md"
@@ -350,7 +327,7 @@ const CTDrillingCalculator = () => {
                 <Flame className={`w-5 h-5 ${vals.mode === "underbalanced" ? "text-[#C00000]" : "text-[#595959]"}`} strokeWidth={2.4} />
                 <div>
                   <p className="text-sm font-bold text-[#262626]">Underbalanced (N₂ gasified)</p>
-                  <p className="text-[11px] text-[#595959] leading-snug">Two-phase BHP via 10-segment marching. GLR, choke & UB-margin solve.</p>
+                  <p className="text-sm text-[#595959]">Unavailable pending two-phase validation.</p>
                 </div>
               </div>
             </button>
@@ -369,9 +346,6 @@ const CTDrillingCalculator = () => {
             <Field label={L.casing_id} hint="Open hole or production casing drift ID">
               <Input data-testid="ctd-casing" value={vals.casing_id} onChange={setField("casing_id")} />
             </Field>
-            <Field label={L.rop} hint="Expected rate of penetration during drill-out">
-              <Input data-testid="ctd-rop" value={vals.rop} onChange={setField("rop")} />
-            </Field>
           </Section>
 
           <Section title="CT string" Icon={Sliders} color="bg-[#FCE7C0] text-[#C36600]">
@@ -385,7 +359,6 @@ const CTDrillingCalculator = () => {
             <Field label={L.mu_cp} hint="Effective at pump rate; 10–50 cp typical for CTD fluids">
               <Input data-testid="ctd-mu" value={vals.mu_cp} onChange={setField("mu_cp")} />
             </Field>
-            <Field label={L.bht_F}><Input data-testid="ctd-bht" value={vals.bht_F} onChange={setField("bht_F")} /></Field>
           </Section>
 
           {isUBD && (
@@ -417,21 +390,21 @@ const CTDrillingCalculator = () => {
             </button>
             <button
               data-testid="ctd-copy-btn"
-              onClick={copyReport}
+              disabled={!ready} onClick={copyReport}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-[12px] font-semibold border border-[#D4D4D4] bg-white hover:border-[#FF6B1A] hover:text-[#FF6B1A]"
             >
               <Copy className="w-3.5 h-3.5" /> Copy report
             </button>
             <button
               data-testid="ctd-share-btn"
-              onClick={share}
+              disabled={!ready} onClick={share}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-[12px] font-semibold border border-[#D4D4D4] bg-white hover:border-[#FF6B1A] hover:text-[#FF6B1A]"
             >
               <Share2 className="w-3.5 h-3.5" /> Share
             </button>
             <button
               data-testid="ctd-print-btn"
-              onClick={() => window.print()}
+              disabled={!ready} onClick={() => window.print()}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-[12px] font-semibold border border-[#D4D4D4] bg-white hover:border-[#FF6B1A] hover:text-[#FF6B1A]"
             >
               <Printer className="w-3.5 h-3.5" /> Print
@@ -439,6 +412,11 @@ const CTDrillingCalculator = () => {
           </div>
 
           {/* Results */}
+          {calculation.summary.length > 0 && <label className="flex items-center min-h-12 gap-3 px-3 text-sm bg-white text-slate-900">
+            <input type="checkbox" className="h-6 w-6" checked={ready}
+              onChange={event => setConfirmed(event.target.checked ? calculation : null)} />
+            I confirm the inputs and units, including defaults. Decision support only.
+          </label>}
           <div className="bg-white border border-[#D4D4D4] rounded-xl shadow-sm overflow-hidden" data-testid="ctd-results-panel">
             <div className={`px-4 py-2 flex items-center justify-between ${isUBD ? "bg-[#FDE8E8]" : "bg-[#FFF1E6]"}`}>
               <h3 className="text-[13px] font-bold text-[#262626] flex items-center gap-2">
@@ -498,7 +476,7 @@ const CTDrillingCalculator = () => {
           )}
 
           {/* Pressure vs Depth plot */}
-          <PressureDepthPlot
+          {ready && <PressureDepthPlot
             tvd_ft={internal.tvd}
             pore_grad_psi_ft={internal.pore_grad}
             frac_grad_psi_ft={internal.frac_grad}
@@ -506,22 +484,22 @@ const CTDrillingCalculator = () => {
             surf_choke_psi={isUBD ? (internal.choke_psi || 0) : 0}
             unitSystem={unitSystem}
             isUBD={isUBD}
-          />
+          />}
 
           {/* Nitrogen & liquid volume planner */}
-          <NitrogenPlanner
+          {ready && <NitrogenPlanner
             q_N2_scfm_imp={isUBD ? internal.q_N2_scfm : 0}
             q_liq_bpm_imp={internal.q_bpm}
             unitSystem={unitSystem}
             isUBD={isUBD}
-          />
+          />}
 
           {/* Formulas footer */}
           <div className="bg-white border border-[#D4D4D4] rounded-xl p-3 shadow-sm">
             <p className="text-[11px] font-bold uppercase text-[#595959] mb-1 tracking-wide flex items-center justify-between gap-2">
               Formulas used
               <span data-testid="ctd-formula-unit-system" className="rounded border border-[#C44A08] px-1.5 py-0.5 text-[9px] text-[#8A3000]">
-                {unitSystem === "imp" ? "API units" : "SI units"}
+                Field equations: psi, ft, ppg
               </span>
             </p>
             <ul className="space-y-0.5">

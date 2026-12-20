@@ -42,6 +42,26 @@ test("the existing simulator ticks at 500ms and standby holds the feed", () => {
   expect(feed.telemetry.depth).toBe(11);
   expect(feed.historyRef.current).toHaveLength(1);
 });
+test("raw observer sees every snapshot before batching, and resync signals a gap", async () => {
+  axios.get.mockResolvedValue({ data: { samples: [] } });
+  await act(async () => root.render(<Harness mode="LIVE" />));
+  const socket = global.WebSocket.mock.results[0].value;
+  const observed = jest.fn();
+  const off = feed.observeSnapshots(observed);
+  const send = message => socket.onmessage({ target: socket, data: JSON.stringify(message) });
+  const sample = { source: "mqtt", rig_id: "RIG2", kind: "telemetry_snapshots", is_historical_sync: 0, ts: new Date().toISOString() };
+  act(() => {
+    for (const depth_ft of [0, 1, 2]) send({ type: "telemetry", sample: { ...sample, depth_ft } });
+    send({ type: "telemetry", sample: { ...sample, kind: "telemetry_events", depth_ft: 88 } });
+  });
+  expect(observed.mock.calls.map(([s]) => s.depth_ft)).toEqual([0, 1, 2]);
+  expect(feed.telemetry.depth).toBe(2);
+  act(() => send({ type: "resync_required" }));
+  expect(observed).toHaveBeenLastCalledWith(null);
+  off();
+  act(() => send({ type: "telemetry", sample }));
+  expect(observed).toHaveBeenCalledTimes(4);
+});
 test("live mode accepts fresh rig-scoped samples and retains the stale fallback", async () => {
   axios.get.mockResolvedValue({ data: { samples: [{ depth_ft: 42, created_at: new Date().toISOString() }] } });
   await act(async () => root.render(<Harness mode="LIVE" />));

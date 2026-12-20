@@ -98,7 +98,7 @@ export const FEATURE_SPECS = {
   rbac_admin: { minTier: TIER_FLEET, visibility: "hidden", label: "Management controls" },
   documents: { minTier: TIER_FLEET, visibility: "hidden", label: "Organization document vault" },
   security_compliance: { minTier: TIER_FLEET, visibility: "hidden", label: "Security & Compliance" },
-  shadow_mode: { minTier: TIER_FLEET, visibility: "hidden", label: "Shadow Mode verification" },
+  shadow_mode: { minTier: TIER_FLEET, visibility: "hidden", label: "Shadow trials · Unverified" },
   exec_dashboard: { minTier: TIER_FLEET, visibility: "hidden", label: "Executive dashboard" },
   manager_dashboard: { minTier: TIER_FLEET, visibility: "hidden", label: "Management dashboard" },
   fleet_assignments: { minTier: TIER_FLEET, visibility: "hidden", label: "Fleet & Engineer Assignment Portal" },

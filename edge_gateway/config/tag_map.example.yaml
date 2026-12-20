@@ -35,4 +35,3 @@ adapters:
     tags:
       - {channel: circulating_pressure_psi, source: {code: "0121", mnemonic: SPPA}, unit: psi}
       - {channel: pipe_weight_lbs,          source: {code: "0114", mnemonic: HKLD}, unit: daN}   # hook load: lbf or daN, match what the rig sends
-      - {channel: encoder_1_depth_ft,       source: {code: "0108", mnemonic: DBTM}, unit: ft}

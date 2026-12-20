@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Line, Grid } from "@react-three/drei";
 import * as THREE from "three";
-import { stationAt, dlsColor } from "../../lib/surveyInterp";
+import { dlsColor } from "../../lib/surveyInterp";
 import { buildWellboreGeometry, fitWellboreCamera, wellboreTicks } from "../../lib/wellboreGeometry";
 import ErrorBoundary from "../ErrorBoundary";
 
@@ -22,15 +22,14 @@ function useGeometry(stations) {
 }
 
 class SurveyCurve extends THREE.Curve {
-  constructor(stations, geo) {
+  constructor(geo) {
     super();
-    this.stations = stations;
     this.geo = geo;
   }
 
   getPoint(t, target = new THREE.Vector3()) {
     const md = this.geo.firstMD + t * (this.geo.lastMD - this.geo.firstMD);
-    return target.copy(this.geo.project(stationAt(this.stations, md)));
+    return target.fromArray(this.geo.pointAt(md));
   }
 }
 
@@ -62,24 +61,14 @@ function Label({ text, color, position, size = 0.042, dim = false, anchor = [0.5
 // Tubing with per-vertex DLS colour + faint additive halo
 function WellTube({ geo, stations, colorMode }) {
   const { core, halo } = useMemo(() => {
-    const curve = new SurveyCurve(stations, geo);
+    const curve = new SurveyCurve(geo);
     const segs = Math.min(1200, Math.max(320, stations.length * 8)), radial = 12;
     const core = new THREE.TubeGeometry(curve, segs, 0.16, radial, false);
     const colors = [];
     const col = new THREE.Color();
-    const contactRaw = (station) => {
-      const kappa = ((station?.dls_deg_per_100ft || 0) * Math.PI / 180) / 100;
-      return kappa * kappa + Math.sin((station?.inc_deg || 0) * Math.PI / 180) ** 2;
-    };
-    const maxContact = Math.max(1e-9, ...stations.map(contactRaw));
     for (let i = 0; i <= segs; i++) {
-      const st = stationAt(stations, geo.firstMD + (i / segs) * (geo.lastMD - geo.firstMD));
-      const contact = contactRaw(st) / maxContact;
-      const severity = colorMode === "combined" ? Math.max(contact, (st?.dls_deg_per_100ft || 0) / 12) : contact;
-      col.set(colorMode === "Plain" ? "#22D3EE"
-        : colorMode === "drag" || colorMode === "combined"
-          ? severity < 0.25 ? "#10B981" : severity < 0.5 ? "#F59E0B" : severity < 0.75 ? "#FB7185" : "#EF4444"
-          : dlsColor(st?.dls_deg_per_100ft ?? 0));
+      const st = geo.sample(geo.firstMD + (i / segs) * (geo.lastMD - geo.firstMD));
+      col.set(colorMode === "Plain" ? "#22D3EE" : dlsColor(st.dls_deg_per_100ft));
       for (let j = 0; j <= radial; j++) colors.push(col.r, col.g, col.b);
     }
     core.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
@@ -185,23 +174,23 @@ function SurveyScene({ survey, depthFt, colorMode, plugs, bitLabel, fmtDepth, ti
   const stations = survey.stations;
   const td = stations[stations.length - 1].md_ft;
   const geo = useGeometry(stations);
-  const tip = geo.project(stationAt(stations, depthFt));
+  const tip = geo.project(geo.sample(depthFt));
 
   const ticks = useMemo(() => {
-    return wellboreTicks(geo.firstMD, td, tickStepFt).map((md) => ({ md, pos: geo.project(stationAt(stations, md)) }));
-  }, [stations, td, tickStepFt, geo]);
+    return wellboreTicks(geo.firstMD, td, tickStepFt).map((md) => ({ md, pos: geo.project(geo.sample(md)) }));
+  }, [td, tickStepFt, geo]);
 
   const rings = useMemo(() => [...plugs].filter((p) => Number.isFinite(p.start) && p.start >= geo.firstMD && p.start <= td)
     .sort((a, b) => a.start - b.start).reduce((acc, p) => {
-    const pos = geo.project(stationAt(stations, p.start));
-    const ahead = geo.project(stationAt(stations, Math.min(p.start + 30, td)));
-    const back = geo.project(stationAt(stations, Math.max(p.start - 30, 0)));
+    const pos = geo.project(geo.sample(p.start));
+    const ahead = geo.project(geo.sample(Math.min(p.start + 30, td)));
+    const back = geo.project(geo.sample(Math.max(p.start - 30, 0)));
     const tangent = ahead.sub(back).normalize();
     const prev = acc[acc.length - 1];
     const level = prev && prev.pos.distanceTo(pos) < 2.2 ? (prev.level + 1) % 3 : 0;
     acc.push({ p, pos, tangent, level });
     return acc;
-  }, []), [plugs, stations, td, geo]);
+  }, []), [plugs, td, geo]);
 
   const shadow = useMemo(() => geo.pts.map((v) => new THREE.Vector3(v.x, geo.floorY + 0.01, v.z)), [geo]);
   const startPos = useMemo(() => geo.center.clone().add(new THREE.Vector3(1, 0.55, 1).normalize().multiplyScalar((geo.radius / Math.sin(THREE.MathUtils.degToRad(FOV / 2))) * 0.85)), [geo]);

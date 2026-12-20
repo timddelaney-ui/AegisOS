@@ -779,9 +779,11 @@ def register_phase1(
                 raise HTTPException(404, "Reel not found.")
             total = reel.get("total_length_ft") or 10000
             n = _node_count(total, NODE_SPACING_FT_DEFAULT)
-            return {"reel_id": reel_id, "spacing_ft": NODE_SPACING_FT_DEFAULT, "node_count": n, "damage": [0.0] * n, "worst_damage": 0.0, "derate_warning": False}
+            return {"reel_id": reel_id, "has_ledger": False, "spacing_ft": NODE_SPACING_FT_DEFAULT,
+                    "node_count": n, "damage": [0.0] * n, "worst_damage": 0.0, "derate_warning": False}
         damage = state.get("damage") or []
-        return {**ser(state), "worst_damage": max(damage) if damage else 0.0, "derate_warning": (max(damage) if damage else 0.0) >= 0.8}
+        return {**ser(state), "has_ledger": bool(damage), "worst_damage": max(damage) if damage else 0.0,
+                "derate_warning": (max(damage) if damage else 0.0) >= 0.8}
 
     @api_router.post("/fatigue/reset")
     async def reset_fatigue(reel_id: str, user: dict = Depends(require_user)):
@@ -872,36 +874,40 @@ def register_phase1(
 
     def _mcm_tvd(stations: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """Minimum curvature method: fill TVD, N, E and DLS."""
-        for index, station in enumerate(stations):
-            if not all(math.isfinite(float(station[key])) for key in ("md_ft", "inc_deg", "azi_deg")):
-                raise HTTPException(400, "Survey depths and angles must be finite numbers.")
-            if index and station["md_ft"] <= stations[index - 1]["md_ft"]:
-                raise HTTPException(400, "Survey measured depths must be distinct and increasing.")
         out: List[Dict[str, Any]] = []
-        prev = None
-        tvd = 0.0; north = 0.0; east = 0.0
-        for s in stations:
-            md = float(s["md_ft"]); inc = math.radians(float(s["inc_deg"])); azi = math.radians(float(s["azi_deg"]))
-            if prev is None:
-                prev = {"md": md, "inc": inc, "azi": azi}
-                dls = 0.0
-                out.append({"md_ft": md, "inc_deg": math.degrees(inc), "azi_deg": math.degrees(azi), "tvd_ft": tvd, "north_ft": north, "east_ft": east, "dls_deg_per_100ft": dls})
-                continue
-            dmd = md - prev["md"]
-            try:
-                cos_dls = math.cos(prev["inc"]) * math.cos(inc) + math.sin(prev["inc"]) * math.sin(inc) * math.cos(azi - prev["azi"])
-                cos_dls = max(-1.0, min(1.0, cos_dls))
-                dls_rad = math.acos(cos_dls)
-            except ValueError:
-                dls_rad = 0.0
-            rf = 1.0 if dls_rad < 1e-6 else (2.0 / dls_rad) * math.tan(dls_rad / 2.0)
-            dtvd = (dmd / 2.0) * (math.cos(prev["inc"]) + math.cos(inc)) * rf
-            dnorth = (dmd / 2.0) * (math.sin(prev["inc"]) * math.cos(prev["azi"]) + math.sin(inc) * math.cos(azi)) * rf
-            deast = (dmd / 2.0) * (math.sin(prev["inc"]) * math.sin(prev["azi"]) + math.sin(inc) * math.sin(azi)) * rf
-            tvd += dtvd; north += dnorth; east += deast
-            dls_per_100 = math.degrees(dls_rad) * (100.0 / dmd) if dmd > 0 else 0.0
-            out.append({"md_ft": md, "inc_deg": math.degrees(inc), "azi_deg": math.degrees(azi), "tvd_ft": tvd, "north_ft": north, "east_ft": east, "dls_deg_per_100ft": dls_per_100})
-            prev = {"md": md, "inc": inc, "azi": azi}
+        position = (0.0, 0.0, 0.0)
+        previous = None
+        for index, s in enumerate(stations):
+            md, inc_deg, azi_deg = s["md_ft"], s["inc_deg"], s["azi_deg"]
+            if not all(map(math.isfinite, (md, inc_deg, azi_deg))):
+                raise HTTPException(400, "Survey depths and angles must be finite numbers.")
+            if not index and md != 0:
+                raise HTTPException(400, "Start at MD 0 ft. A nonzero tie-in needs coordinates not supported here.")
+            if not (0 <= inc_deg <= 180 and 0 <= azi_deg <= 360):
+                raise HTTPException(400, f"Station {index + 1}: use inclination 0–180 and azimuth 0–360 degrees.")
+            inc, azi = math.radians(inc_deg), math.radians(azi_deg % 360)
+            horizontal = 0.0 if inc_deg == 180 else math.sin(inc)
+            tangent = (math.cos(inc), horizontal * math.cos(azi), horizontal * math.sin(azi))
+            dls = 0.0
+            if previous is not None:
+                length = md - out[-1]["md_ft"]
+                if length <= 0:
+                    raise HTTPException(400, "Survey measured depths must be distinct and increasing.")
+                # Half-angle chord form of minimum curvature (see docs/review.md).
+                bisector = tuple(a + b for a, b in zip(previous, tangent))
+                norm = math.hypot(*bisector)
+                half = math.atan2(math.dist(previous, tangent), norm)
+                if math.isclose(half, math.pi / 2, rel_tol=0, abs_tol=math.ulp(math.pi)):
+                    raise HTTPException(400, "Opposite survey directions have no unique arc. Supply intermediate stations.")
+                chord = length * (math.sin(half) / half if half else 1.0)
+                position = tuple(p + chord * (v / norm) for p, v in zip(position, bisector))
+                dls = math.degrees(2 * half) * 100 / length
+                if not all(map(math.isfinite, (*position, dls))):
+                    raise HTTPException(400, "Survey result overflow. Check depths and station spacing in feet.")
+            out.append({"md_ft": md, "inc_deg": inc_deg, "azi_deg": azi_deg,
+                        "tvd_ft": position[0], "north_ft": position[1], "east_ft": position[2],
+                        "dls_deg_per_100ft": dls})
+            previous = tangent
         return out
 
     @api_router.post("/surveys")
@@ -910,7 +916,7 @@ def register_phase1(
         team_id = wellbore_workspace(user)
         if not body.stations or len(body.stations) < 2:
             raise HTTPException(400, "Need at least 2 survey stations.")
-        stations = [s.model_dump() for s in sorted(body.stations, key=lambda x: x.md_ft)]
+        stations = [s.model_dump() for s in body.stations]
         computed = _mcm_tvd(stations)
         survey_id = f"srv_{uuid.uuid4().hex[:12]}"
         now = now_utc()
@@ -934,29 +940,32 @@ def register_phase1(
         team_id = wellbore_workspace(user)
         if not (file.filename or "").lower().endswith((".csv", ".txt")):
             raise HTTPException(400, "Upload a survey CSV with md_ft, inc_deg, azi_deg columns. PDFs are not supported.")
-        raw = await file.read()
+        raw = await file.read(4 * 1024 * 1024 + 1)
         if len(raw) > 4 * 1024 * 1024:
             raise HTTPException(413, "File too large (max 4 MB).")
         text = raw.decode("utf-8-sig", errors="replace")
         try:
             reader = csv.DictReader(io.StringIO(text))
-            km = {c.lower().strip().replace(" ", "_"): c for c in (reader.fieldnames or [])}
+            names = reader.fieldnames or []
+            km = {c.lower().strip().replace(" ", "_"): c for c in names}
+            if len(km) != len(names):
+                raise HTTPException(400, "Duplicate survey columns. Use one column per measurement.")
+            columns = []
+            for aliases in (("md_ft", "depth_ft"), ("inc_deg",), ("azi_deg", "az_deg")):
+                matches = [km[k] for k in aliases if k in km]
+                if len(matches) != 1:
+                    raise HTTPException(400, "Use explicit units: md_ft, inc_deg, azi_deg, each exactly once.")
+                columns.append(matches[0])
             stations: List[Dict[str, Any]] = []
             for row in reader:
-                def g(k):
-                    src = km.get(k)
-                    return row[src] if src else None
-                md = g("md_ft") or g("md") or g("depth") or g("depth_ft")
-                inc = g("inc_deg") or g("inc") or g("inclination")
-                azi = g("azi_deg") or g("azi") or g("azimuth")
-                if md is None or inc is None or azi is None:
-                    continue
-                stations.append({"md_ft": float(md), "inc_deg": float(inc), "azi_deg": float(azi)})
-        except Exception as e:
-            raise HTTPException(400, f"Could not parse survey: {e}")
+                if None in row or any(not row[c] for c in columns):
+                    raise HTTPException(400, f"Check missing or extra fields on survey line {reader.line_num}.")
+                md, inc, azi = (float(row[c]) for c in columns)
+                stations.append({"md_ft": md, "inc_deg": inc, "azi_deg": azi})
+        except (csv.Error, ValueError) as e:
+            raise HTTPException(400, f"Check survey numbers and delimiters on line {reader.line_num}.") from e
         if len(stations) < 2:
             raise HTTPException(400, "Need at least 2 stations (columns: md_ft, inc_deg, azi_deg).")
-        stations.sort(key=lambda s: s["md_ft"])
         computed = _mcm_tvd(stations)
         survey_id = f"srv_{uuid.uuid4().hex[:12]}"
         now = now_utc()

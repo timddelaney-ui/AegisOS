@@ -1,5 +1,5 @@
 /*
- * CoilAegis — Industry-standard formulas & safe-operating-limit checks.
+ * Aegis OS — decision-support estimates; see docs/review-fluids.md.
  *
  * References baked in:
  *   API RP 5C7  — Coiled Tubing Operations (mechanical / free-point / running loads)
@@ -17,7 +17,8 @@
  * results are converted back to the caller's unit system for display.
  */
 
-import { parseNumericInput } from "./inputSafety";
+import { convertSheetValue, parseNumericInput } from "./inputSafety";
+import { reynolds } from "./reynolds";
 
 // -------- Unit conversions ----------------------------------------------------
 export const conv = {
@@ -116,6 +117,8 @@ function grab(values, params, unitSystem, patterns) {
       if (l.includes("(m)") && !l.includes("mm") && !l.includes("mpa") && !l.includes("min")) return conv.m_to_ft(raw);
       if (l.includes("(dan)")) return conv.daN_to_lb(raw);
       if (l.includes("(mpa)")) return conv.MPa_to_psi(raw);
+      if (l.includes("(kpa/m)")) return convertSheetValue("(psi/ft)", label, raw, false);
+      if (l.includes("(m3/sk)")) return convertSheetValue("(cu.ft/sk)", label, raw, false);
       if (l.includes("(m3)")) return conv.m3_to_bbl(raw);
       if (l.includes("(l/min)")) return conv.Lmin_to_bpm(raw);
       if (l.includes("(kg/m3)")) return conv.kgm3_to_ppg(raw);
@@ -237,9 +240,9 @@ function lockUpResults(block, u) {
   if (block.lockup_additional_ft === Infinity) {
     results.push({
       label: "🔮 Lock-up depth projection",
-      value: "no lock-up predicted",
+      value: "Indeterminate",
       unit: "",
-      note: "Friction trend is near-zero — coil is running freely so far.",
+      note: "No finite projection. Check gauge load, depth and friction history; this does not establish reach.",
     });
     return { results, warnings };
   }
@@ -341,10 +344,6 @@ function multiCasingAnnular(vals, params, u, ct_od_in, total_depth_ft) {
 }
 
 // -------- Hydraulics helpers (Bourgoyne / Blasius) --------------------------
-// Reynolds number for Newtonian fluid in pipe/annulus (field units)
-function reynolds(rho_ppg, v_fps, d_in, mu_cp) {
-  return (7742 * (rho_ppg || WATER_PPG) * v_fps * d_in) / (mu_cp || 1);
-}
 // Fanning friction factor (Blasius for turbulent smooth pipe)
 function fanning(Re) {
   if (!Re || Re <= 0) return null;
@@ -357,7 +356,7 @@ function pipeFriction_psi(Q_bpm, d_in, rho_ppg, mu_cp, length_ft) {
   if (!Q_bpm || !d_in || !length_ft || d_in <= 0) return null;
   const A_in2 = areaCircle(d_in);
   const v_fps = (Q_bpm * 13.48) / A_in2;
-  const Re = reynolds(rho_ppg, v_fps, d_in, mu_cp);
+  const Re = reynolds(rho_ppg || WATER_PPG, v_fps, d_in, mu_cp || 1);
   const f = fanning(Re);
   if (f === null) return null;
   return (f * (rho_ppg || WATER_PPG) * v_fps * v_fps * length_ft) / (25.81 * d_in);
@@ -368,7 +367,7 @@ function annularFriction_psi(Q_bpm, d_case, d_ct, rho_ppg, mu_cp, length_ft) {
   const A_ann_in2 = areaCircle(d_case) - areaCircle(d_ct);
   const d_h = d_case - d_ct;
   const v_fps = (Q_bpm * 13.48) / A_ann_in2;
-  const Re = reynolds(rho_ppg, v_fps, d_h, mu_cp);
+  const Re = reynolds(rho_ppg || WATER_PPG, v_fps, d_h, mu_cp || 1);
   const f = fanning(Re);
   if (f === null) return null;
   return (f * (rho_ppg || WATER_PPG) * v_fps * v_fps * length_ft) / (25.81 * d_h);
@@ -407,7 +406,7 @@ function calc_Pipe_Stretch(vals, params, u) {
       { label: "Stuck-point ratio", ...fmt(stuckPct, u, "percent", 1), note: stuckPct && stuckPct > 95 ? "Near bottom — string likely free" : "" },
       { label: "CT wall cross-section", ...fmt(wA, u, "area", 4), formula: "A = π/4 · (OD² − ID²)" },
       { label: "CT yield force (Fy)", ...fmt(yieldForce, u, "force", 0), formula: "Fy = σy · A", note: `σy = ${CT_YIELD_PSI/1000}k psi (CT-100)` },
-      { label: "Max safe overpull (0.80 × Fy)", ...fmt(maxSafeOverpull, u, "force", 0), note: "Per API RP 5C7 §9.4 — do not exceed" },
+      { label: "Overpull screen (0.80 × Fy)", ...fmt(maxSafeOverpull, u, "force", 0), note: "Assumed fraction, not a rating" },
       { label: "Overpull utilisation", ...fmt(utilisation, u, "percent", 1), note: "Keep < 80%" },
     ],
     warnings,
@@ -806,8 +805,8 @@ function calc_Mechanical_Sleeve(vals, params, u) {
       { label: "Sleeve TVD", ...fmt(tvd, u, "depth", 0) },
       { label: "Required surface force", ...fmt(requiredSurface, u, "force", 0), formula: "Fsurf = Fshift + Fdrag" },
       { label: "CT yield force (assumed 1.5×1.25 CT-100)", ...fmt(yieldF, u, "force", 0), formula: "Fy = σy · A" },
-      { label: "Max safe surface pull (0.80 × Fy)", ...fmt(maxSafe, u, "force", 0) },
-      { label: "Utilisation of safe max", ...fmt(utilisation, u, "percent", 0), note: "Keep < 100% per API RP 5C7" },
+      { label: "Surface pull screen (0.80 × Fy)", ...fmt(maxSafe, u, "force", 0) },
+      { label: "Utilisation of assumed fraction", ...fmt(utilisation, u, "percent", 0) },
     ],
     warnings,
     formula: "Fsurf = Fshift + Fdrag  ·  Fmax = 0.80·σy·A",
@@ -1009,20 +1008,15 @@ function calc_Well_Abandonment(vals, params, u) {
   const capHole = casing ? (casing * casing) / 1029.4 : null;
   const plugHeight = cemV && capHole ? cemV / capHole : null;
   const P_hyd = rho && plug ? 0.052 * rho * plug : null;
-  const AER_MIN = 165;
-
-  const warnings = [];
-  if (plugHeight !== null && plugHeight < AER_MIN)
-    warnings.push({ level: "danger", msg: `Plug height ${plugHeight.toFixed(0)} ft is below AER Dir 020 minimum 165 ft (50 m). Non-compliant.` });
+  const warnings = [{ level: "warn", msg: "Barrier compliance cannot be inferred from volume. Verify placement and requirements against the approved program." }];
   if (cur !== null && plug !== null && cur < plug)
     warnings.push({ level: "warn", msg: `Current depth is above plug depth — verify TOC calculation.` });
 
   return {
     results: [
-      { label: "Plug height achieved", ...fmt(plugHeight, u, "depth", 0), note: "AER Dir 020 min 165 ft (50 m)" },
-      { label: "Cement volume required", ...fmt(cemV, u, "volume", 2) },
-      { label: "Hydrostatic at plug", ...fmt(P_hyd, u, "pressure", 0) },
-      { label: "Compliance", value: plugHeight !== null && plugHeight >= AER_MIN ? "PASS" : "FAIL", unit: "AER Dir 020", note: "Two-plug barrier still required" },
+      { label: "Calculated length in uniform bore", ...fmt(plugHeight, u, "depth", 0) },
+      { label: "Entered cement volume", ...fmt(cemV, u, "volume", 2) },
+      { label: "Full vertical slurry column estimate", ...fmt(P_hyd, u, "pressure", 0), note: "Assumes plug depth is TVD and slurry extends to surface" },
     ],
     warnings,
     formula: "H_plug = Vcem / capHole",
@@ -1072,7 +1066,7 @@ function calc_Fishing_Ops(vals, params, u) {
 
   const warnings = [];
   if (util !== null && util > 100)
-    warnings.push({ level: "danger", msg: `Combined pull ${totalPull.toFixed(0)} lb exceeds 70% of yield safe limit. STOP — risk of parting.` });
+    warnings.push({ level: "danger", msg: `Combined pull ${totalPull.toFixed(0)} lb exceeds the assumed 70% yield screen. Check parting risk against the approved program.` });
   else if (util !== null && util > 80)
     warnings.push({ level: "warn", msg: `Pull utilisation ${util.toFixed(0)}% — monitor fatigue log closely.` });
 
@@ -1080,9 +1074,9 @@ function calc_Fishing_Ops(vals, params, u) {
     results: [
       { label: "CT yield force", ...fmt(yieldF, u, "force", 0), formula: "Fy = σy · A" },
       { label: "CT ultimate tensile", ...fmt(tensileF, u, "force", 0) },
-      { label: "Max safe pull (0.70 × Fy)", ...fmt(maxSafe, u, "force", 0), note: "Fishing-conservative per API RP 5C7" },
+      { label: "Pull screen (0.70 × Fy)", ...fmt(maxSafe, u, "force", 0), note: "Assumed fraction, not a rating" },
       { label: "Total combined pull", ...fmt(totalPull, u, "force", 0), formula: "Ftotal = Ffish + Fjar" },
-      { label: "Utilisation of safe max", ...fmt(util, u, "percent", 0) },
+      { label: "Utilisation of assumed fraction", ...fmt(util, u, "percent", 0) },
     ],
     warnings,
     formula: "Ftotal = Wfish + Fjar  ·  Fmax = 0.70·σy·A (fishing)",

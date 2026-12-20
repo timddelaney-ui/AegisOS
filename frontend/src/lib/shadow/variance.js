@@ -11,37 +11,38 @@ export const ALERT_PCT = 2;
 export const CATEGORIES = {
   fatigue: {
     label: "Tubing fatigue & cycles",
-    reference: "Standard fatigue software",
+    reference: "Independent damage estimate, same basis",
     metrics: ["Fatigue life consumed", "Cycle count", "Damage per cycle"],
   },
   pressure: {
-    label: "Hydrostatic & friction pressure",
-    reference: "Measured wellhead / pump pressure",
+    label: "Hydrostatic pressure",
+    reference: "Independent static head at the same TVD",
     metrics: ["Hydrostatic pressure", "Friction pressure loss", "Pump pressure", "Wellhead pressure"],
   },
   weight: {
-    label: "String weight, buoyancy & overpull",
-    reference: "Weight indicator",
+    label: "Buoyed string weight",
+    reference: "Independent buoyed weight, no drag",
     metrics: ["Buoyed string weight", "Overpull limit", "Pickup weight"],
   },
 };
 
 export const STATUS = {
-  green: { label: "Match", color: "#22C55E", bg: "rgba(34,197,94,0.14)" },
-  amber: { label: "Watch", color: "#F59E0B", bg: "rgba(245,158,11,0.16)" },
-  red: { label: "Alert", color: "#EF4444", bg: "rgba(239,68,68,0.16)" },
+  green: { label: "<1%", color: "#22C55E", bg: "rgba(34,197,94,0.14)" },
+  amber: { label: "1-3%", color: "#F59E0B", bg: "rgba(245,158,11,0.16)" },
+  red: { label: ">3%", color: "#EF4444", bg: "rgba(239,68,68,0.16)" },
   na: { label: "N/A", color: "#94A3B8", bg: "rgba(148,163,184,0.14)" },
 };
 
-const num = (v) => (typeof v === "string" && v.trim() === "" ? NaN : Number(v));
+const num = (v) => typeof v === "number" || (typeof v === "string" && v.trim()) ? Number(v) : NaN;
 
 /** Signed percentage delta of `aegis` against `reference`. Null when not computable. */
 export function pctDelta(aegis, reference) {
   const a = num(aegis);
   const r = num(reference);
   if (!Number.isFinite(a) || !Number.isFinite(r)) return null;
-  if (r === 0) return a === 0 ? 0 : null;
-  return ((a - r) / Math.abs(r)) * 100;
+  if (r === 0) return null;
+  const delta = ((a - r) / Math.abs(r)) * 100;
+  return Number.isFinite(delta) ? delta : null;
 }
 
 /** Colour band for a signed percentage delta. */
@@ -104,7 +105,7 @@ export function summarize(records, category) {
 
 // ───────────── physics helpers used to auto-fill the Aegis side ─────────────
 
-const posNum = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : null; };
+const posNum = (v) => { const n = num(v); return Number.isFinite(n) && n > 0 ? n : null; };
 
 /** Hydrostatic pressure, psi = 0.052 · MW(ppg) · TVD(ft). */
 export function hydrostaticPsi(mwPpg, tvdFt) {
@@ -114,8 +115,8 @@ export function hydrostaticPsi(mwPpg, tvdFt) {
 
 /** Steel-in-fluid buoyancy factor, 1 − MW/65.4. */
 export function buoyancyFactor(mwPpg) {
-  const mw = Number(mwPpg);
-  return Number.isFinite(mw) && mw >= 0 ? 1 - mw / 65.4 : null;
+  const mw = num(mwPpg);
+  return Number.isFinite(mw) && mw >= 0 && mw < 65.4 ? 1 - mw / 65.4 : null;
 }
 
 /** Buoyed string weight, lbf = air weight per ft · length · BF. */

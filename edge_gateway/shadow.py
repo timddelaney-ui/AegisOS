@@ -5,11 +5,13 @@ Read-only towards the rig: Modbus FC3/FC4, OPC UA reads/subscriptions, WITS0 rec
 
 import asyncio
 import logging
+import math
 import os
 import signal
 import threading
 
 from .adapters import EdgeSink, build_adapter, load_tag_map
+from .adapters.units import normalize
 from .replay import MqttReplayRunner
 from .store import EdgeStore
 
@@ -23,6 +25,29 @@ def check_unique_channels(configs) -> None:
             if tag.channel in owner:
                 raise ValueError(f"channel {tag.channel!r} mapped by both {owner[tag.channel]!r} and {cfg.name!r}")
             owner[tag.channel] = cfg.name
+
+
+def validate_shadow_map(configs) -> None:
+    if not configs:
+        raise ValueError("tag map has no adapters")
+    check_unique_channels(configs)
+    for cfg in configs:
+        if not cfg.tags:
+            raise ValueError(f"{cfg.name}: no mapped channels")
+        for tag in cfg.tags:
+            if not math.isfinite(tag.scale) or not tag.scale or not math.isfinite(tag.offset):
+                raise ValueError(f"{tag.channel}: require finite offset and finite nonzero scale")
+            if tag.channel == "injector_direction":
+                if tag.unit:
+                    raise ValueError("injector_direction is a unitless code")
+                continue
+            expected = next(unit for suffix, unit in (
+                ("_ft_per_min", "ft/min"), ("_ft", "ft"), ("_psi", "psi"),
+                ("_lbs", "lbs"), ("_vol", "bbl"), ("_rate", "bbl/min"),
+            ) if tag.channel.endswith(suffix))
+            _, unit = normalize(1.0, tag.unit)
+            if unit != expected or tag.unit.strip().lower() == "kg":
+                raise ValueError(f"{tag.channel}: require explicit units convertible to {expected}; verify the instrument basis")
 
 
 async def serve(adapters, runner, stop: asyncio.Event) -> None:
@@ -47,9 +72,7 @@ def main() -> None:
     logging.basicConfig(level=os.getenv("AEGIS_LOG_LEVEL", "INFO").upper(),
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
     configs = load_tag_map(os.environ["AEGIS_TAG_MAP"])
-    if not configs:
-        raise ValueError("tag map has no adapters")
-    check_unique_channels(configs)
+    validate_shadow_map(configs)
     store = EdgeStore(os.getenv("AEGIS_SQLITE_PATH", "/var/lib/aegis-edge/shadow.sqlite3"),
                       os.environ["AEGIS_ORG_ID"], os.environ["AEGIS_RIG_ID"])
     sink = EdgeSink(store)
