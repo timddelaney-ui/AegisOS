@@ -17,9 +17,9 @@ session.
 4. Configure a unique MQTT device identity, per-device ACLs, credentials, and
    the trusted broker CA. Optional client certificate and key must be supplied
    together. Do not commit credentials or rig endpoints.
-5. Set the DAQ protocol/config to the approved rig source. WITS 0 TCP, Modbus
-   TCP, and OPC UA are supported; WITSML is deliberately excluded from this
-   service.
+5. The default outbox supports WITS 0 TCP and Modbus TCP. OPC UA requires
+   the separate `AEGIS_TAG_MAP` acquisition path. See the
+   [shadow trial review gates](shadow-trial.md) before any connection.
 6. Install `deploy/aegis-edge.service` as a systemd unit, then enable and start
    it. Check `systemctl status aegis-edge` and `journalctl -u aegis-edge`.
 
@@ -51,8 +51,9 @@ a cloud consumer subscribed at QoS 1 or 2. That consumer must durably store
 before acknowledging, deduplicate `client_id`, validate device/team binding,
 and expose an authenticated cloud ingestion path. MQTT publisher completion
 only proves the broker completed the QoS handshake; it is not proof that the
-cloud application committed the sample. This repository does not yet include
-that broker deployment or cloud MQTT consumer.
+cloud application committed the sample. `infra/mqtt/` and
+`backend/services/mqtt_consumer.py` provide broker configuration and consumer
+code, not evidence of a commissioned installation.
 
 Before shadow testing, run an end-to-end broker/cloud test with network cuts,
 process restarts, broker restarts, duplicate delivery, disk-full handling,

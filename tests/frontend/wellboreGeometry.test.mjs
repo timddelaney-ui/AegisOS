@@ -11,6 +11,45 @@ const { buildWellboreGeometry, fitWellboreCamera, wellboreTicks, DEMO_WELLBORE }
 
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-7, `${actual} != ${expected}`);
 
+test("indexed lookup matches a linear scan including interval boundaries and endpoint clamps", () => {
+  const { stations } = DEMO_WELLBORE;
+  const geo = buildWellboreGeometry(stations);
+  for (const md of [-1, ...stations.flatMap(s => [s.md_ft, s.md_ft + 0.25])]) {
+    const i = Math.max(0, stations.findIndex(s => s.md_ft >= md) - 1);
+    const a = stations[i], b = stations[i + 1];
+    const t = (md - a.md_ft) / (b.md_ft - a.md_ft);
+    const actual = geo.sample(md);
+    if (md <= 0 || md >= geo.lastMD) {
+      assert.equal(actual.md_ft, md <= 0 ? 0 : geo.lastMD);
+      continue;
+    }
+    assert.equal(actual.i, i);
+    assert.equal(actual.dls_deg_per_100ft, b.dls_deg_per_100ft);
+    for (const key of ["east_ft", "north_ft", "tvd_ft", "inc_deg", "azi_deg"]) {
+      assert.equal(actual[key], a[key] + (b[key] - a[key]) * t);
+    }
+  }
+});
+
+test("curve sampling reads logarithmically many stations after validation", () => {
+  let reads = 0;
+  const stations = Array.from({ length: 16385 }, (_, i) => ({
+    get md_ft() { reads++; return i; }, tvd_ft: i, north_ft: 0, east_ft: 0,
+  }));
+  const geo = buildWellboreGeometry(stations);
+  reads = 0;
+  assert.equal(geo.sample(16000.5).tvd_ft, 16000.5);
+  assert.ok(reads <= 20, `read ${reads} depths`);
+});
+
+test("short intervals retain their exact scale and north crossings use the shorter turn", () => {
+  const { stationAt } = interpolation.namespace;
+  const stations = [{ md_ft: 0, azi_deg: 359 }, { md_ft: 1e-8, azi_deg: 1 }];
+  assert.equal(stationAt(stations, 5e-9).azi_deg, 0);
+  assert.equal(stationAt(stations, 5e-9).t, 0.5);
+  assert.equal(stationAt(stations, NaN), null);
+});
+
 test("bit and plug positions use the same measured-depth interpolation as the well path", () => {
   const stations = [
     { md_ft: 100, tvd_ft: 100, east_ft: 0, north_ft: 0 },

@@ -10,7 +10,12 @@ describe("variance maths", () => {
     expect(pctDelta(98, 100)).toBeCloseTo(-2);
     expect(pctDelta("", 100)).toBeNull();
     expect(pctDelta(5, 0)).toBeNull();
-    expect(pctDelta(0, 0)).toBe(0);
+    expect(pctDelta(0, 0)).toBeNull();
+    for (const invalid of [null, undefined, false, true, NaN, Infinity, " "]) {
+      expect(pctDelta(invalid, 100)).toBeNull();
+      expect(pctDelta(100, invalid)).toBeNull();
+    }
+    expect(pctDelta(Number.MAX_VALUE, Number.MIN_VALUE)).toBeNull();
   });
 
   test("colour bands: green <1, amber 1-3, red >3", () => {
@@ -61,9 +66,14 @@ describe("verification report", () => {
   const meta = { jobId: "JOB-1", well: "=HYPERLINK(\"x\")", client: "ACME", operator: "Op" };
 
   test("CSV has all sections and neutralises formula injection", () => {
-    const csv = buildReportCSV({ records, meta, telemetry: [{ ts: "2026-01-01T00:00:00Z", type: "depth", payload: { depth_ft: 5 } }] });
-    ["# ACCURACY BENCHMARKS", "# VARIANCE LOG", "# FATIGUE LIFE CONSUMED", "# JOB TELEMETRY"].forEach((h) => expect(csv).toContain(h));
-    expect(csv).toContain("'=HYPERLINK");
+    const args = { records: [...records, { ...records[0], jobId: "unrelated", metric: "private" },
+      { ...records[0], metric: "  =SUM(1)" }], meta, telemetry: [{ payload: "private" }] };
+    const csv = buildReportCSV(args);
+    for (const report of [csv, buildReportPDF(args)]) {
+      expect(report).toContain("UNVERIFIED");
+      expect(report).not.toMatch(/private|HYPERLINK|ACME/);
+    }
+    expect(csv).toContain("'  =SUM");
     expect(csv.split("\n").length).toBeGreaterThan(80);
   });
 

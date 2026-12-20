@@ -15,6 +15,8 @@
  * handles conversion in / display out.
  */
 
+import { reynolds } from "./reynolds";
+
 // -------- Constants ---------------------------------------------------------
 const CT_YIELD_PSI = 100_000;      // CT-100 grade nominal
 const CT_WORKING_PSI = 10_000;     // typical collapse/burst rating
@@ -28,10 +30,6 @@ const areaCircle = (d) => (Math.PI / 4) * d * d;
 const capacity_bbl_per_ft = (id_in) => (id_in * id_in) / 1029.4;
 const annCap_bbl_per_ft = (dCase, dCT) => (dCase * dCase - dCT * dCT) / 1029.4;
 
-function reynolds(rho_ppg, v_fps, d_in, mu_cp) {
-  if (!rho_ppg || !v_fps || !d_in) return null;
-  return (7742 * (rho_ppg || WATER_PPG) * v_fps * d_in) / (mu_cp || 1);
-}
 function fanning(Re) {
   if (!Re || Re <= 0) return null;
   if (Re < 2100) return 16 / Re;
@@ -87,7 +85,7 @@ function n2_density_ppg(P_psi, T_F) {
 //   1. Convert N₂ surface rate (SCFM) + liquid rate (BPM) to downhole mixture at
 //      segment-average P/T.
 //   2. Compute mixture density, hydrostatic step, iterate to BHP.
-// 10 segments is adequate for engineering accuracy (<2% vs commercial sims).
+// Fixed discretization; convergence and gas properties have not been validated.
 function twoPhaseBHP(opts) {
   const {
     tvd_ft, md_ft, surf_P_psi, BHT_F, surf_T_F,
@@ -180,13 +178,19 @@ export function computeCTDrilling(inputs) {
 
   const results = { summary: [], detail: [], warnings: [], mode, formulas: [] };
 
-  if (!tvd || tvd <= 0) {
-    results.warnings.push({ level: "danger", msg: "Enter a valid TVD to run the calculation." });
+  if (![tvd, md, ct_od, ct_wall, casing_id, q_bpm, rho_ppg, mu_cp, pore_grad, frac_grad]
+      .every(value => Number.isFinite(value) && value > 0)
+      || md < tvd || ct_od <= 2 * ct_wall || casing_id <= ct_od || frac_grad <= pore_grad) {
+    results.warnings.push({ level: "danger", msg: "Pressure withheld. Enter positive depths, dimensions, liquid rate, density, viscosity and gradients. Check MD ≥ TVD, casing ID > CT OD > twice the wall, and fracture gradient > pore gradient." });
+    return results;
+  }
+  if (mode !== "balanced") {
+    results.warnings.push({ level: "danger", msg: "Two-phase results withheld: gas pressure basis, trajectory losses and fluid properties need validation. Use the approved job model." });
     return results;
   }
 
   const ct_id = ct_od && ct_wall ? ct_od - 2 * ct_wall : null;
-  const MD = md && md > 0 ? md : tvd;
+  const MD = md;
 
   // ----- Pore / frac / targets ---------------------------------------------
   const Pp = pore_grad ? pore_grad * tvd : null;
@@ -199,6 +203,11 @@ export function computeCTDrilling(inputs) {
   // Annular velocity & cuttings transport
   const A_ann = casing_id && ct_od ? areaCircle(casing_id) - areaCircle(ct_od) : null;
   const v_ann = v_annular_ftmin(q_bpm, A_ann);
+  if (Ph_mud + Pf_ann === Ph_mud || ![Pp, Pfrac, Ph_mud, Pf_ct, Pf_ann, v_ann, Ph_mud + Pf_ann,
+    (Ph_mud + Pf_ann) / (0.052 * tvd), frac_grad / 0.052].every(v => Number.isFinite(v) && v > 0)) {
+    results.warnings.push({ level: "danger", msg: "Pressure calculation outside numeric range. Check dimensions, rates and units." });
+    return results;
+  }
   const cuttings_bbl_hr = A_ann && rop ? (A_ann * rop * 12 * 0.8) / 9701.9 : null;
   const mud_bbl_hr = q_bpm ? q_bpm * 60 : null;
   const cutting_conc_pct = cuttings_bbl_hr && mud_bbl_hr ? (cuttings_bbl_hr / (mud_bbl_hr + cuttings_bbl_hr)) * 100 : null;
@@ -215,9 +224,8 @@ export function computeCTDrilling(inputs) {
     const mw_max_ppg = frac_grad ? frac_grad / 0.052 : null;
 
     // Overbalance verdict
-    let status = "balanced";
-    if (Pp !== null && BHP_circulating < Pp) status = "underbalanced";
-    else if (Pp !== null && BHP_circulating > Pp + 500) status = "overbalanced";
+    const status = BHP_circulating >= Pfrac ? "at or above fracture estimate"
+      : BHP_circulating < Pp ? "below pore estimate" : "between pressure estimates";
 
     results.summary = [
       { label: "Bottom-hole pressure (circulating)", val: BHP_circulating, kind: "pressure", key: "bhp", formula: "BHP = Phydrostatic + Pann_friction" },
@@ -231,24 +239,18 @@ export function computeCTDrilling(inputs) {
     results.detail = [
       { label: "Pore pressure", val: Pp, kind: "pressure" },
       { label: "Fracture pressure", val: Pfrac, kind: "pressure" },
-      { label: "Min safe mud wt (balance pore)", val: mw_min_ppg, kind: "density" },
-      { label: "Max safe mud wt (below frac)", val: mw_max_ppg, kind: "density" },
+      { label: "Static pore equivalent density", val: mw_min_ppg, kind: "density" },
+      { label: "Static fracture equivalent density", val: mw_max_ppg, kind: "density" },
       { label: "CT friction pressure", val: Pf_ct, kind: "pressure" },
       { label: "Annular friction pressure", val: Pf_ann, kind: "pressure" },
       { label: "Annular velocity", val: v_ann, kind: "velocity" },
-      { label: "Cuttings concentration (return)", val: cutting_conc_pct, kind: "percent" },
     ];
 
-    if (margin_vs_frac !== null && margin_vs_frac < 0)
-      results.warnings.push({ level: "danger", msg: `ECD exceeds fracture pressure by ${Math.abs(margin_vs_frac).toFixed(0)} psi — expect losses. Lighten mud or slow pumps.` });
+    if (margin_vs_frac <= 0)
+      results.warnings.push({ level: "danger", msg: "Estimated circulating pressure meets or exceeds the fracture estimate. Check loss risk against the approved program." });
     if (margin_vs_pore !== null && margin_vs_pore < 0)
-      results.warnings.push({ level: "danger", msg: `BHP is ${Math.abs(margin_vs_pore).toFixed(0)} psi BELOW pore pressure — well will flow. For intentional UBD, switch to Underbalanced mode.` });
-    if (margin_vs_pore !== null && margin_vs_pore > 500 && margin_vs_pore < 1500)
-      results.warnings.push({ level: "info", msg: `Overbalance ${margin_vs_pore.toFixed(0)} psi — tight within normal (300–500 psi) design window.` });
-    if (v_ann !== null && v_ann < 90)
-      results.warnings.push({ level: "warn", msg: `Annular velocity ${v_ann.toFixed(0)} ft/min < 90 ft/min — cuttings transport marginal (Moore, 1974).` });
-    if (cutting_conc_pct !== null && cutting_conc_pct > 5)
-      results.warnings.push({ level: "warn", msg: `Return cuttings ${cutting_conc_pct.toFixed(1)}% > 5% — slow ROP or raise flow.` });
+      results.warnings.push({ level: "danger", msg: "Estimated circulating pressure is below the pore estimate. Check influx risk against the approved program." });
+    results.warnings.push({ level: "info", msg: "Decision support only. Assumes smooth, concentric flow of a Newtonian liquid. Transport and cuttings concentration not assessed; check the approved job model." });
 
     results.formulas = [
       "Ph = 0.052 · ρ · TVD",

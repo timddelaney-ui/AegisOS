@@ -2,6 +2,22 @@
 
 Aegis OS is the operating layer for hybrid edge/cloud coiled-tubing field operations. It unifies rig telemetry ingestion, engineering analysis, directional survey viewing, and operational workflows in one deployment model.
 
+## Engineering scope and validation
+
+**Shadow testing: UNVERIFIED, not cleared for field use.** Open the [offline colleague briefing](docs/shadow-briefing.html) locally or read the [review protocol](docs/shadow-trial.md). Agreement between two encoders cannot establish depth accuracy or validate an engineering model.
+
+**Decision support only.** Confirm the job, source, units, datum and inputs. Use the approved job program and independent engineering review, not a display color or a missing warning. Rig acquisition is read-only.
+
+| Model | Evidence and limits |
+|---|---|
+| Survey / depth | Synthetic minimum-curvature and rendering checks; linear between stations. No tie-in, uncertainty or north-reference transformation. |
+| Volumes, hydrostatics, velocity, ECD and losses | Selected SI benchmarks only. Single-phase smooth Newtonian approximation; workbook MD/TVD and taper limitations remain. Standalone two-phase pressure and adjustment outputs withheld. |
+| Stress, yield, pressure limits, string loads, buckling and reach | Screening only. Not equipment ratings or validated predictions. |
+| Bend counts, damage and life | Unvalidated. Requires measured geometry, synchronized pressure and motion, calibrated tests, and reconciled history. |
+| Treatment, transport, barriers and alarms | Heuristics or incomplete inputs; no compliance, transport or operating-window determination. |
+
+See the [engineering review and synthetic rehearsal](docs/review.md) for evidence, change rationale and outstanding validation.
+
 ## Product state
 - Brand name: Aegis OS
 - Legacy compatibility alias: CoilAegis
@@ -158,12 +174,16 @@ be undone and cuts keep their history. Simulated data is kept to sandbox reels. 
 Wellbore & Plugs and the Operator screen share a mobile-friendly 3D viewer with
 3D, Side, Plan, Fit, Zoom-to-bit, orbit and zoom controls. Depth ticks, selectable
 plug rings and the bit follow measured-depth survey interpolation. The example
-horizontal well is explicitly labeled **demo**, not live geometry. Contact-index
-coloring is a relative visual index, not a drag-force calculation.
+horizontal well is explicitly labeled **demo**, not live geometry. The inspection
+slider does not change shared depth. DLS colors are visual guides only.
 
 Upload a survey CSV with `md_ft,inc_deg,azi_deg` columns (feet, degrees; maximum
-4 MB). At least two distinct depths and finite angles are required. PDFs and
-job programs are not survey files.
+4 MB). Start at MD 0 with zero coordinates; supply at least two strictly
+increasing stations, inclination 0–180° and azimuth 0–360° clockwise from
+north. Additional coordinates are not imported. Unitless headings, missing
+measurements and opposite consecutive directions are rejected. Saving from
+the viewer activates the survey. Use only an isolated demo workspace for the
+[synthetic CSV](docs/samples/SYNTHETIC-east-lateral.csv).
 
 Solo accounts can save surveys, manage plugs, correlate depth, record plug runs
 and customize channel names without creating a team. These records belong to

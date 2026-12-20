@@ -1,3 +1,4 @@
+import math
 import sys
 from pathlib import Path
 
@@ -131,6 +132,17 @@ def test_pdf_upload_is_rejected_and_personal_channel_names_are_isolated(api):
 @pytest.mark.parametrize("rows", [
     b"0,0,0\n0,90,90\n",
     b"0,0,0\n1000,nan,90\n",
+    b"-1,0,0\n100,0,0\n",
+    b"50,0,0\n100,0,0\n",
+    b"0,0,0\n100,0,0\n50,0,0\n",
+    b"0,0,0\n100,181,0\n",
+    b"0,0,0\n100,90,-1\n",
+    b"0,0,0\n100,90,361\n",
+    b"0,0,0\n100,90\n200,90,90\n",
+    b"0,0,0\n100,180,0\n",
+    b"0,90,270\n100,90,90\n",
+    b"0,0,0\n1e-310,90,0\n",
+    b"0,0,0\n1e400,90,90\n",
 ])
 def test_invalid_survey_geometry_is_rejected_before_saving(api, rows):
     client, _ = api
@@ -138,3 +150,44 @@ def test_invalid_survey_geometry_is_rejected_before_saving(api, rows):
                            files={"file": ("survey.csv", b"md_ft,inc_deg,azi_deg\n" + rows, "text/csv")})
     assert response.status_code == 400
     assert client.get("/surveys").json()["surveys"] == []
+
+
+@pytest.mark.parametrize("header", ["md_m,inc_deg,azi_deg", "md,inc,azi", "md_ft,md_ft,inc_deg,azi_deg"])
+def test_ambiguous_units_or_columns(api, header):
+    client, _ = api
+    response = client.post("/surveys/upload", data={"well_name": "Synthetic"},
+                           files={"file": ("survey.csv", f"{header}\n0,0,0\n100,0,0\n", "text/csv")})
+    assert response.status_code == 400
+
+
+def test_synthetic_east_build_and_lateral(api):
+    client, _ = api
+    path = Path(__file__).resolve().parents[2] / "docs/samples/SYNTHETIC-east-lateral.csv"
+    response = client.post("/surveys/upload", data={"well_name": "SYNTHETIC DEMO"},
+                           files={"file": (path.name, path.read_bytes(), "text/csv")})
+    assert response.status_code == 200
+    stations = response.json()["stations"]
+    # Quarter of a circle: arc = pi R/2; vertical and east increments both R.
+    radius = 2 * 1200 / math.pi
+    assert stations[1]["tvd_ft"] == pytest.approx(6000)
+    assert stations[-2]["dls_deg_per_100ft"] == pytest.approx(7.5)
+    assert stations[-1]["tvd_ft"] == pytest.approx(6000 + radius)
+    assert stations[-1]["east_ft"] == pytest.approx(8000 + radius)
+    assert stations[-1]["north_ft"] == pytest.approx(0, abs=1e-9)
+    assert stations[-1]["dls_deg_per_100ft"] == 0
+
+
+@pytest.mark.parametrize("start,end,angle", [(359, 1, 2), (0, 360, 0), (0, 1e-8, 1e-8)])
+def test_horizontal_turns_across_north(api, start, end, angle):
+    client, _ = api
+    response = client.post("/surveys", json={"well_name": "Synthetic", "stations": [
+        {"md_ft": 0, "inc_deg": 90, "azi_deg": start},
+        {"md_ft": 100, "inc_deg": 90, "azi_deg": end},
+    ]})
+    assert response.status_code == 200
+    toe = response.json()["stations"][-1]
+    assert toe["dls_deg_per_100ft"] == pytest.approx(angle, abs=1e-13)
+    half = math.radians(angle / 2)
+    chord = 100 * math.sin(half) / half if half else 100
+    assert toe["north_ft"] == pytest.approx(chord * math.cos(math.radians(start) + half))
+    assert toe["tvd_ft"] == pytest.approx(0, abs=1e-12)

@@ -16,17 +16,23 @@ import { postResilient, getStateSync, setState as saveSnapshot, walAppend } from
 import { parseNumericInput, plausibilityError } from "../lib/inputSafety";
 
 export default function FatiguePage() {
+  const job = useActiveJobSelection();
+  return <ReelLedger key={job.activeReel?.reel_id} job={job} />;
+}
+
+function ReelLedger({ job }) {
   const { user } = useAuth();
   const canReset = isSupervisorOrHigher(user);
-  const job = useActiveJobSelection();
   const { activeReel } = job;
   const { currentDepth, setCurrentDepth } = useCurrentDepth();
   const seed = useJobPrefill();
   const [state, setState] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+  const revision = useRef(0);
   const units = useUnits();
-  const snapshotKey = `${job.jobId}:fatigue_inputs`;
-  const saved = useMemo(() => getStateSync(snapshotKey, null) || (job.legacyInputs ? getStateSync("fatigue_inputs", null) : null), [snapshotKey, job.legacyInputs]);
-  const [pressure, setPressure] = useState(saved?.pressure ?? seed.telemetry?.skatePressure ?? 1200);
+  const snapshotKey = `${job.jobId}:${activeReel?.reel_id}:fatigue_inputs`;
+  const saved = useMemo(() => getStateSync(snapshotKey, null), [snapshotKey]);
+  const [pressure, setPressure] = useState(saved?.pressure ?? seed.telemetry?.skatePressure ?? "");
   const [simOn, setSimOn] = useState(false);
   const [depth, setDepth] = useState(saved?.depth ?? seed.depthFt ?? currentDepth ?? 0); // canonical ft
   const [depthText, setDepthText] = useState(null); // raw typed text while editing (display units)
@@ -51,7 +57,21 @@ export default function FatiguePage() {
 
   const refresh = async () => {
     if (!activeReel) return;
-    try { const r = await axios.get(`${API}/fatigue/state`, { params: { reel_id: activeReel.reel_id }, withCredentials: true }); setState(r.data); } catch (e) { console.debug("[Fatigue] refresh failed", e?.response?.status || e?.message); }
+    const request = ++revision.current;
+    setLoadError(false);
+    setState(null);
+    try {
+      const { data } = await axios.get(`${API}/fatigue/state`, { params: { reel_id: activeReel.reel_id }, withCredentials: true });
+      if (request !== revision.current) return;
+      if (data?.reel_id !== activeReel.reel_id || typeof data.has_ledger !== "boolean"
+          || !Array.isArray(data.damage) || !Number.isFinite(data.worst_damage)) {
+        setLoadError(true);
+        return;
+      }
+      setState(data);
+    } catch {
+      if (request === revision.current) setLoadError(true);
+    }
   };
   useEffect(() => { refresh(); }, [activeReel?.reel_id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setCurrentDepth(depth); }, [depth, setCurrentDepth]);
@@ -60,6 +80,7 @@ export default function FatiguePage() {
     if (!activeReel) return toast.error("No active reel");
     const isSim = overrides.source === "simulated";
     if (!isSim && inputsInvalid) return toast.error(depthErr || pressureErr || lengthErr);
+    if (!isSim && !window.confirm(`Record one manual cycle for ${activeReel.name} at ${units.fmt(depth, "depth")} and ${pressureParsed.value} psi traction pressure? Confirm the reel, units and inputs. This changes the ledger.`)) return;
     if (isSim && !sandbox) return toast.error("Simulation is only allowed on a sandbox reel");
     const res = await postResilient("/fatigue/feed", {
       reel_id: activeReel.reel_id,
@@ -69,13 +90,18 @@ export default function FatiguePage() {
       source: overrides.source || "manual",
     }, { kind: "fatigue" });
     if (res.status === "rejected") return toast.error(`Feed rejected: ${res.error}`);
+    if (res.data?.duplicate) return toast.warning("Duplicate event ID. Verify the original event in the ledger.");
     // Cycle is durably logged on this device whether or not the server has it yet.
     const next = { ...cycles, [activeReel.reel_id]: (cycles[activeReel.reel_id] || 0) + 1 };
     setCycles(next); saveSnapshot("fatigue_cycles", next);
     if (res.status === "queued") return toast.warning("Saved offline — cycle will sync automatically when signal returns");
     const d = res.data;
-    if (d && !d.duplicate) setState(d);
-    if (d?.derate_warning) toast.warning(`Derate warning — worst node at ${(d.worst_damage * 100).toFixed(0)}% life used`);
+    if (d) {
+      revision.current++;
+      setLoadError(false);
+      setState({ ...d, has_ledger: true });
+    }
+    if (d?.derate_warning) toast.warning(`Review the reel history: estimated damage index ${(d.worst_damage * 100).toFixed(0)}%.`);
   };
 
   // Simulated feed (Phase 1 convenience — animates without hardware)
@@ -95,33 +121,37 @@ export default function FatiguePage() {
   const reset = async () => {
     if (!canReset) return;
     if (!activeReel) return;
-    if (!window.confirm("Reset fatigue ledger for this reel? This marks the reel as fresh.")) return;
+    if (!window.confirm("Delete the current ledger for this reel? This does not restore physical life. Verify a recoverable history first.")) return;
     try { await axios.post(`${API}/fatigue/reset`, null, { params: { reel_id: activeReel.reel_id }, withCredentials: true }); toast.success("Reel ledger reset"); refresh(); }
     catch (e) { toast.error(e.response?.data?.detail || "Reset failed"); }
   };
 
-  const worst = state?.worst_damage || 0;
+  const worst = state?.has_ledger ? state.worst_damage : null;
   const warn = worst >= 0.8;
-  const nodes = useMemo(() => state?.damage || [], [state]);
+  const nodes = state?.has_ledger ? state.damage : [];
   const spacing = state?.spacing_ft || 100;
 
-  const stringFt = useMemo(() => (nodes.length - 1) * spacing, [nodes, spacing]);
 
   // Injector-skate ovality + fatigue scaling (local client-side preview — Phase 2 pathway).
   // No default pipe: without a reel interval (OD + wall) the preview is not computed.
   const seg = useMemo(() => intervalAt(activeReel, depth), [activeReel, depth]);
   const segOd = Number(seg?.od_in) > 0 ? Number(seg.od_in) : null;
   const segWt = Number(seg?.wt_in) > 0 && 2 * Number(seg.wt_in) < Number(seg?.od_in) ? Number(seg.wt_in) : null;
-  const skate = useMemo(() => (segOd && segWt ? injectorSkateMechanics({
-    skate_pressure_psi: pressureErr ? 0 : pressureParsed.value, OD: segOd, WT: segWt,
-  }) : null), [pressureErr, pressureParsed.value, segOd, segWt]);
+  const skate = useMemo(() => (segOd && segWt && !inputsInvalid ? injectorSkateMechanics({
+    skate_pressure_psi: pressureParsed.value, OD: segOd, WT: segWt,
+  }) : null), [inputsInvalid, pressureParsed.value, segOd, segWt]);
 
   return (
     <div className="job-legacy-screen bg-[#F3F3F3]">
       <p className="job-muted px-3 py-2">Initial snapshot / Depth: {seed.sources.depth}; skate pressure: {saved ? "saved input" : seed.sources.skatePressure}. Fatigue results are calculated; manually entered cycles remain explicit.</p>
-      <Phase1PageHeader title="Reel Fatigue · Palmgren-Miner" subtitle={`Driven by live traction pressure · ${spacing} ft stations · [API RP 5C7 §6 / Palmgren-Miner · Manson-Coffin low-cycle]`} right={<ShareLinksButton scope="fatigue" targetId={activeReel?.reel_id} reelId={activeReel?.reel_id} compact />} />
+      <Phase1PageHeader title="Reel Fatigue · Legacy estimate" subtitle="Traction pressure is not tubing internal pressure." right={<ShareLinksButton scope="fatigue" targetId={activeReel?.reel_id} reelId={activeReel?.reel_id} compact />} />
       <div className="max-w-6xl mx-auto p-3 space-y-3">
         <EngineeringDisclaimer />
+        <p className="text-sm text-slate-900">Unvalidated damage index, not remaining life. Check the complete reel history and pending offline events before interpreting it.</p>
+        {activeReel && !state && (loadError
+          ? <p role="alert">Ledger unavailable. Damage is unknown. Check connectivity and server version. <button onClick={refresh} className="underline">Retry</button></p>
+          : <p role="status">Loading reel history...</p>)}
+        {state?.has_ledger === false && <p role="status">No stored ledger. Damage is unknown, not zero. Reconcile prior jobs and resets.</p>}
         {!activeReel && (
           <div className="bg-[#FFF3CD] text-[#856404] text-sm rounded p-3 border border-[#FFE69C]">
             Set an active reel in <b>Reels</b> first.
@@ -163,7 +193,7 @@ export default function FatiguePage() {
           </div>
         </div>
 
-        <div className={`rounded-lg border p-3 ${warn ? "bg-[#F8D7DA] border-[#F5C6CB]" : "bg-white border-[#D4D4D4]"}`}>
+        {state?.has_ledger && <div className={`rounded-lg border p-3 ${warn ? "bg-[#F8D7DA] border-[#F5C6CB]" : "bg-white border-[#D4D4D4]"}`}>
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <p className="text-[11px] font-bold uppercase text-[#595959]">Worst node damage</p>
@@ -177,15 +207,15 @@ export default function FatiguePage() {
             </div>
             <div>
               <p className="text-[11px] font-bold uppercase text-[#595959]">Reel length</p>
-              <p className="text-xl font-bold tabular-nums">{units.fmt(stringFt, "depth", { digits: 0 })}</p>
+              <p className="text-xl font-bold tabular-nums">{totalFt ? units.fmt(totalFt, "depth", { digits: 0 }) : "Unknown"}</p>
             </div>
             {warn && (
               <div className="flex items-center gap-2 text-[#721C24] font-bold text-sm">
-                <AlertTriangle className="w-5 h-5" /> Derate warning — worst node ≥ 80% life used
+                <AlertTriangle className="w-5 h-5" /> Estimated index ≥ 80%. Review history and approved limits.
               </div>
             )}
           </div>
-        </div>
+        </div>}
 
         {/* Injector-skate ovality + fatigue scaling (clean-room public mechanics) */}
         <div
@@ -198,12 +228,12 @@ export default function FatiguePage() {
               Injector Skate · Ovality + Fatigue Scaling
             </h3>
             <span className="text-[10px] text-[#595959]">
-              Recommended cap {DEFAULT_SKATE.recommended_max_psi} psi · pipe {skate ? `${segOd}" × ${segWt}"` : "not set"}
+              Assumed reference {DEFAULT_SKATE.recommended_max_psi} psi · pipe {skate ? `${segOd}" × ${segWt}"` : "not set"}
             </span>
           </div>
           {!skate ? (
             <p className="text-[11px] text-[#856404]" data-testid="skate-no-pipe">
-              Set an active reel with OD and wall thickness at this depth to preview skate ovality. No default pipe is assumed.
+              Confirm valid depth, traction pressure and reel OD and wall before previewing ovality.
             </p>
           ) : (<>
           <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-[11px]">
@@ -235,36 +265,36 @@ export default function FatiguePage() {
           {skate.over_recommended && (
             <p className="mt-2 text-[11px] font-bold text-[#856404] flex items-center gap-1">
               <AlertTriangle className="w-3.5 h-3.5" />
-              Skate pressure {Math.round(skate.skate_pressure_psi)} psi exceeds the {DEFAULT_SKATE.recommended_max_psi} psi anti-slip cap — cycle damage scaled by {skate.fatigue_scale.toFixed(2)}×.
+              Skate pressure exceeds the preview reference. Check equipment-specific limits. This preview does not update the ledger.
             </p>
           )}
           </>)}
           <p className="text-[10px] text-[#8A8A8A] mt-1 italic">
-            Clean-room public mechanics (Timoshenko ring deflection + Peterson K<sub>t</sub>). Advisory only.
+            Uncalibrated preview only. Not measured ovality or the stored damage multiplier.
           </p>
         </div>
 
-        <div className="bg-white border border-[#D4D4D4] rounded-lg p-3">
-          <h3 className="font-bold text-sm mb-2">Reel Heatmap · green → red</h3>
+        {state?.has_ledger && <div className="bg-white border border-[#D4D4D4] rounded-lg p-3">
+          <h3 className="font-bold text-sm mb-2">Reel heatmap · estimated damage index</h3>
           <div data-testid="fatigue-heatmap" className="flex flex-wrap gap-[2px]">
             {nodes.map((d, i) => (
-              <div key={`fnode-${i * spacing}`} title={`MD ${i * spacing} ft · ${(d * 100).toFixed(1)}% life used`}
+              <div key={`fnode-${i * spacing}`} title={`Station ${i * spacing} ft · ${(d * 100).toFixed(1)}% estimated damage`}
                 className="w-[14px] h-6 rounded-[2px]"
                 style={{ background: damageColor(d) }} />
             ))}
             {nodes.length === 0 && <p className="text-xs text-[#595959]">No fatigue history yet.</p>}
           </div>
           <div className="flex items-center gap-3 text-[10px] text-[#595959] mt-2">
-            <span className="flex items-center gap-1"><span className="w-3 h-3 inline-block rounded-sm" style={{ background: damageColor(0.1) }} /> fresh</span>
-            <span className="flex items-center gap-1"><span className="w-3 h-3 inline-block rounded-sm" style={{ background: damageColor(0.4) }} /> &lt;50%</span>
-            <span className="flex items-center gap-1"><span className="w-3 h-3 inline-block rounded-sm" style={{ background: damageColor(0.6) }} /> amber</span>
-            <span className="flex items-center gap-1"><span className="w-3 h-3 inline-block rounded-sm" style={{ background: damageColor(0.85) }} /> red</span>
-            <span className="flex items-center gap-1"><span className="w-3 h-3 inline-block rounded-sm" style={{ background: damageColor(0.99) }} /> retire</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 inline-block rounded-sm" style={{ background: damageColor(0.1) }} /> ≤30%</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 inline-block rounded-sm" style={{ background: damageColor(0.4) }} /> ≤50%</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 inline-block rounded-sm" style={{ background: damageColor(0.6) }} /> ≤70%</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 inline-block rounded-sm" style={{ background: damageColor(0.85) }} /> ≤90%</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 inline-block rounded-sm" style={{ background: damageColor(0.99) }} /> &gt;90%</span>
           </div>
           <p className="text-[10px] text-[#595959] mt-2">
-            Calculator sheets DO NOT emit fatigue events. Only live traction pressure (manual, simulated, or Phase 2 DAQ) advances this ledger.
+            This ledger counts submitted events, not measured reel or gooseneck reversals. Calculator sheets do not submit cycles.
           </p>
-        </div>
+        </div>}
       </div>
     </div>
   );

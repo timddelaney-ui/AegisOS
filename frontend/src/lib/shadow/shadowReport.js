@@ -8,19 +8,21 @@ const pct = (v, d = 2) => (v == null || !Number.isFinite(v) ? "-" : `${v >= 0 ? 
 const csvCell = (v) => {
   if (v === null || v === undefined) return "";
   let s = String(v);
-  if (typeof v === "string" && /^[=+@]|^-(?!\d)/.test(s)) s = `'${s}`; // formula-injection guard
+  if (typeof v === "string" && /^\s*[=+@-]/.test(s)) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
-const row = (cells) => cells.map(csvCell).join(",");
+export const row = (cells) => cells.map(csvCell).join(",");
 
-export function buildReportCSV({ records, meta = {}, telemetry = [], generatedAt = new Date().toISOString() }) {
+export function buildReportCSV({ records, meta = {}, generatedAt = new Date().toISOString() }) {
+  records = records.filter(r => meta.jobId && r.jobId === meta.jobId);
   const lines = [
-    row(["# Aegis OS Shadow Mode Verification Report"]),
+    row(["# Aegis OS - UNVERIFIED manual comparisons - decision support only"]),
+    row(["Qualified engineer review required. Display bands are not acceptance limits."]),
     row(["generated_at", generatedAt]),
-    row(["job_id", meta.jobId]), row(["well", meta.well]), row(["client", meta.client]), row(["operator", meta.operator]),
+    row(["trial_id", meta.jobId]), row(["map_revision", meta.revision]),
     row(["bands", `green<${GREEN_MAX_PCT}%`, `amber ${GREEN_MAX_PCT}-${AMBER_MAX_PCT}%`, `red>${AMBER_MAX_PCT}%`, `highlight>${ALERT_PCT}%`]),
     "",
-    row(["# ACCURACY BENCHMARKS"]),
+    row(["# MANUAL DIFFERENCES"]),
     row(["category", "reference_source", "comparisons", "mean_abs_delta_pct", "rms_delta_pct", "max_abs_delta_pct", "pct_green", "alerts_over_2pct", "status"]),
   ];
   Object.entries(CATEGORIES).forEach(([key, c]) => {
@@ -28,13 +30,9 @@ export function buildReportCSV({ records, meta = {}, telemetry = [], generatedAt
     lines.push(row([c.label, c.reference, s.n, fmt(s.meanAbsDelta, 4), fmt(s.rmsDelta, 4), fmt(s.maxAbsDelta, 4), fmt(s.withinGreenPct, 1), s.alerts, STATUS[s.overall].label]));
   });
   lines.push("", row(["# VARIANCE LOG"]),
-    row(["timestamp", "job_id", "category", "metric", "aegis_value", "reference_value", "unit", "delta_pct", "status", "over_2pct", "note"]));
+    row(["timestamp", "trial_id", "category", "metric", "aegis_value", "reference_value", "unit", "delta_pct", "status", "over_2pct", "note"]));
   records.forEach((r) => lines.push(row([r.ts, r.jobId, CATEGORIES[r.category]?.label, r.metric, r.aegis, r.reference, r.unit,
-    fmt(r.delta, 4), STATUS[r.status].label, r.alert ? "YES" : "no", r.note])));
-  lines.push("", row(["# FATIGUE LIFE CONSUMED"]), row(["timestamp", "metric", "aegis", "reference", "unit", "delta_pct"]));
-  records.filter((r) => r.category === "fatigue").forEach((r) => lines.push(row([r.ts, r.metric, r.aegis, r.reference, r.unit, fmt(r.delta, 4)])));
-  lines.push("", row(["# JOB TELEMETRY"]), row(["timestamp", "type", "payload"]));
-  telemetry.forEach((t) => lines.push(row([t.ts, t.type, typeof t.payload === "object" ? JSON.stringify(t.payload) : t.payload])));
+    r.delta, STATUS[r.status].label, r.alert ? "YES" : "no", r.note])));
   return lines.join("\n");
 }
 
@@ -56,7 +54,8 @@ class Page {
 const trunc = (s, n) => { const t = clean(s); return t.length > n ? `${t.slice(0, n - 1)}~` : t; };
 
 /** Lay out the report into pages (pure; exported for tests). */
-export function layoutReport({ records, meta = {}, telemetry = [], generatedAt = new Date().toISOString() }) {
+export function layoutReport({ records, meta = {}, generatedAt = new Date().toISOString() }) {
+  records = records.filter(r => meta.jobId && r.jobId === meta.jobId);
   const pages = [];
   let pg; let y;
   const newPage = (title) => {
@@ -64,7 +63,7 @@ export function layoutReport({ records, meta = {}, telemetry = [], generatedAt =
     pg.rect(0, 0, PW, 54, "#0B1220");
     pg.rect(0, 54, PW, 3, "#FF6B1A");
     pg.text(M, 28, "AEGIS OS", { size: 16, bold: true, color: "#FFFFFF" });
-    pg.text(M, 44, "Shadow Mode Verification Report", { size: 9, color: "#CBD5E1" });
+    pg.text(M, 44, "UNVERIFIED - decision support only - qualified engineer review required", { size: 9, color: "#CBD5E1" });
     pg.text(PW - M - 150, 28, trunc(title, 34), { size: 9, bold: true, color: "#FF6B1A" });
     y = 82;
   };
@@ -73,18 +72,18 @@ export function layoutReport({ records, meta = {}, telemetry = [], generatedAt =
 
   const overall = summarize(records);
   newPage("Executive summary");
-  heading("Job details");
-  [["Job ID", meta.jobId], ["Well", meta.well], ["Client", meta.client], ["Operator", meta.operator], ["Generated", generatedAt]]
+  heading("Trial details");
+  [["Trial ID", meta.jobId], ["Map revision", meta.revision], ["Generated", generatedAt]]
     .forEach(([k, v]) => { pg.text(M, y, k, { bold: true, color: "#475569" }); pg.text(M + 90, y, trunc(v || "-", 70)); y += 14; });
   y += 10;
-  heading("Overall verification status");
+  heading("Worst display band - not an acceptance decision");
   const st = STATUS[overall.overall];
   pg.rect(M, y - 10, 70, 22, st.color);
   pg.text(M + 10, y + 5, st.label.toUpperCase(), { size: 10, bold: true, color: "#FFFFFF" });
   pg.text(M + 85, y + 5, `${overall.n} comparisons | mean |delta| ${fmt(overall.meanAbsDelta, 3)}% | max ${fmt(overall.maxAbsDelta, 3)}% | ${overall.alerts} above ${ALERT_PCT}%`);
   y += 36;
 
-  heading("Side-by-side accuracy benchmarks");
+  heading("Manual differences");
   const cols = [[M, "Aegis vs reference"], [225, "N"], [255, "Mean |d|%"], [315, "Max |d|%"], [375, "% green"], [430, "> 2%"], [480, "Status"]];
   cols.forEach(([x, h]) => pg.text(x, y, h, { bold: true, color: "#475569", size: 8 }));
   y += 12;
@@ -98,7 +97,7 @@ export function layoutReport({ records, meta = {}, telemetry = [], generatedAt =
     y += 28;
   });
   y += 6;
-  pg.text(M, y, `Bands: green < ${GREEN_MAX_PCT}% | amber ${GREEN_MAX_PCT}-${AMBER_MAX_PCT}% | red > ${AMBER_MAX_PCT}%. Deltas above ${ALERT_PCT}% are flagged for field verification.`, { size: 8, color: "#64748B" });
+  pg.text(M, y, `Display only: green < ${GREEN_MAX_PCT}% | amber ${GREEN_MAX_PCT}-${AMBER_MAX_PCT}% | red > ${AMBER_MAX_PCT}%. Highlight above ${ALERT_PCT}% is not an acceptance limit.`, { size: 8, color: "#64748B" });
 
   newPage("Variance log");
   const logHeader = () => {
@@ -123,35 +122,18 @@ export function layoutReport({ records, meta = {}, telemetry = [], generatedAt =
     y += 13;
   });
 
-  newPage("Fatigue & telemetry");
-  heading("Fatigue life consumed");
-  const fat = records.filter((r) => r.category === "fatigue");
-  if (!fat.length) { pg.text(M, y, "No fatigue comparisons recorded.", { color: "#64748B" }); y += 14; }
-  fat.forEach((r) => {
-    ensure(14, "Fatigue & telemetry (cont.)");
-    pg.text(M, y, `${r.ts.slice(0, 19).replace("T", " ")}  ${trunc(r.metric, 30)}  Aegis ${fmt(r.aegis, 4)} / ref ${fmt(r.reference, 4)} ${r.unit}  (${pct(r.delta)})`, { size: 8 });
-    y += 13;
-  });
-  y += 12;
-  ensure(40, "Fatigue & telemetry (cont.)");
-  heading(`Timestamped job telemetry (${telemetry.length} entries)`);
-  telemetry.forEach((t) => {
-    ensure(12, "Telemetry (cont.)");
-    pg.text(M, y, `${String(t.ts).replace("T", " ").slice(0, 19)}  ${trunc(t.type, 18)}  ${trunc(typeof t.payload === "object" ? JSON.stringify(t.payload) : t.payload, 70)}`, { size: 7 });
-    y += 11;
-  });
   y += 16;
   ensure(70, "Methodology");
   heading("Methodology & limitations");
   [
     "Delta = (Aegis - reference) / |reference| x 100, evaluated per recorded comparison.",
-    "Only comparisons recorded during Shadow Mode are reported; no values are inferred or interpolated.",
-    "Reference values are as entered or imported from the legacy system and are not independently verified.",
+    "Manual entries only. Display bands are not acceptance limits. See CSV for input details.",
+    "Reference values are as entered and are not independently verified.",
     "Advisory only: Aegis OS does not replace the unit's data acquisition or the operator's judgement.",
   ].forEach((s) => { ensure(12, "Methodology"); pg.text(M, y, `- ${s}`, { size: 8 }); y += 12; });
 
   pages.forEach((p, i) => {
-    p.text(M, PH - 24, `Aegis OS | Shadow Mode Verification | ${clean(meta.jobId || "no job id")}`, { size: 7, color: "#64748B" });
+    p.text(M, PH - 24, `Aegis OS | UNVERIFIED | ${clean(meta.jobId || "no job id")}`, { size: 7, color: "#64748B" });
     p.text(PW - M - 50, PH - 24, `Page ${i + 1} / ${pages.length}`, { size: 7, color: "#64748B" });
   });
   return pages;
@@ -180,10 +162,16 @@ export function buildReportPDF(args) {
   return out;
 }
 
-export function downloadReport(kind, args, filenameStem = "aegis-shadow-verification") {
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+export function downloadReport(kind, args, filenameStem = "aegis-unverified-manual") {
+  if (!args.meta?.jobId?.trim()) throw new Error("Select a job ID before export.");
   const isPdf = kind === "pdf";
   const data = isPdf ? buildReportPDF(args) : buildReportCSV(args);
+  downloadFile(kind, data, filenameStem);
+}
+
+export function downloadFile(kind, data, filenameStem) {
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const isPdf = kind === "pdf";
   const bytes = isPdf ? Uint8Array.from(data, (c) => c.charCodeAt(0)) : data;
   const url = URL.createObjectURL(new Blob([bytes], { type: isPdf ? "application/pdf" : "text/csv;charset=utf-8" }));
   const a = document.createElement("a");

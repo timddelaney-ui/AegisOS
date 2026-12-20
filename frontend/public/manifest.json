@@ -1,7 +1,7 @@
 {
   "name": "Aegis OS",
   "short_name": "AegisOS",
-  "description": "Aegis OS \u2014 rig-grade field-operations platform for coiled-tubing crews. Real-time telemetry, triaxial stress & fatigue tooling, survey visualization, and AI-grounded ops workflows.",
+  "description": "Coiled-tubing survey visualization, telemetry review and crew workflows. Decision support only. Confirm inputs and units.",
   "start_url": "/hub",
   "scope": "/",
   "display": "standalone",

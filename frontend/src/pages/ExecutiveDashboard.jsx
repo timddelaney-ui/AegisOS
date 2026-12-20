@@ -4,9 +4,7 @@ import axios from "axios";
 import { ArrowLeft, Activity, HeartPulse, Gauge, ShieldCheck } from "lucide-react";
 import { API } from "../context/AuthContext";
 import { useActiveReel } from "../context/ActiveReelContext";
-import { getStateSync, setState, subscribeOutbox } from "../lib/fieldStore";
-import { useShadow } from "../lib/shadow/useShadow";
-import { STATUS, summarize } from "../lib/shadow/variance";
+import { getStateSync, subscribeOutbox } from "../lib/fieldStore";
 import { damageColor } from "../lib/ctPhysics";
 import { ensureContrast } from "../lib/colorContrast";
 import { Link } from "react-router-dom";
@@ -34,26 +32,24 @@ export default function ExecutiveDashboard() {
   const navigate = useNavigate();
   const activeJob = useActiveJobSelection();
   const { activeReel, currentDepth } = useActiveReel();
-  const { log, enabled } = useShadow();
-  const [fatigue, setFatigue] = useState(() => getStateSync("exec_fatigue", null));
+  const [fatigue, setFatigue] = useState(null);
   const [pending, setPending] = useState(0);
   const cycles = getStateSync("fatigue_cycles", {}) || {};
   const reelId = activeReel?.reel_id;
 
   useEffect(() => subscribeOutbox(setPending), []);
   useEffect(() => {
+    setFatigue(null);
     if (!reelId) return undefined;
     let cancelled = false;
     axios.get(`${API}/fatigue/state`, { params: { reel_id: reelId }, withCredentials: true })
-      .then((r) => { if (!cancelled) { setFatigue(r.data); setState("exec_fatigue", { worst_damage: r.data?.worst_damage, derate_warning: r.data?.derate_warning }); } })
-      .catch(() => { /* offline: keep last snapshot */ });
+      .then((r) => { if (!cancelled) setFatigue(r.data); })
+      .catch(() => { if (!cancelled) setFatigue(null); });
     return () => { cancelled = true; };
   }, [reelId]);
 
-  const worst = Number(fatigue?.worst_damage) || 0;
-  const life = Math.max(0, 1 - worst) * 100;
-  const sh = summarize(log);
-  const st = STATUS[sh.overall];
+  const worst = fatigue?.reel_id === reelId && fatigue?.has_ledger && Number.isFinite(fatigue.worst_damage)
+    ? fatigue.worst_damage : null;
   const totalCycles = Object.values(cycles).reduce((a, b) => a + (Number(b) || 0), 0);
 
   return (
@@ -71,18 +67,17 @@ export default function ExecutiveDashboard() {
           <Big>{Math.round(currentDepth || 0).toLocaleString()} ft</Big>
           <Sub>{activeReel ? `Reel ${activeReel.name}` : "No active reel"}</Sub>
         </Tile>
-        <Tile icon={HeartPulse} title="String health" accent={damageColor(worst)} testId="exec-string">
-          <Big color={worst >= 0.8 ? "#EF4444" : worst >= 0.5 ? "#F59E0B" : "#22C55E"}>{life.toFixed(1)}%</Big>
-          <Sub>life remaining (worst node){fatigue?.derate_warning ? " — derate warning" : ""}</Sub>
-          <div className="mt-3 h-2 overflow-hidden rounded bg-[#0B1220]"><div className="h-full" style={{ width: `${life}%`, background: damageColor(worst), transition: "width 450ms" }} /></div>
+        <Tile icon={HeartPulse} title="Legacy damage index" accent={worst == null ? "#CBD5E1" : damageColor(worst)} testId="exec-string">
+          <Big>{worst == null ? "Unknown" : `${(100 * worst).toFixed(1)}%`}</Big>
+          <Sub>Unverified estimate, not remaining life. Confirm reel history and inputs.</Sub>
         </Tile>
         <Tile icon={Gauge} title="Operational data" accent="#A78BFA" testId="exec-ops">
           <Big>{totalCycles.toLocaleString()}</Big>
           <Sub>cycles logged on this device · {pending ? `${pending} awaiting sync` : "all synced"}</Sub>
         </Tile>
-        <Tile icon={ShieldCheck} title="Shadow verification" accent={st.color} testId="exec-shadow" onClick={() => navigate("/shadow")}>
-          <Big color={st.color}>{st.label}</Big>
-          <Sub>{enabled ? "Shadow mode ON" : "Shadow mode off"} · {sh.n} comparisons · {sh.alerts} over 2%</Sub>
+        <Tile icon={ShieldCheck} title="Shadow trials" accent="#CBD5E1" testId="exec-shadow" onClick={() => navigate("/shadow")}>
+          <Big>Unverified</Big>
+          <Sub>Open a trial for read-only comparison. Qualified engineer review required.</Sub>
         </Tile>
       </main>
       <div className="mx-auto w-full max-w-7xl px-3 pb-4">

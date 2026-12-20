@@ -1,4 +1,4 @@
-import { stationAt } from "./surveyInterp.js";
+import { lookupStation } from "./surveyInterp.js";
 
 export function buildWellboreGeometry(stations) {
   if (!Array.isArray(stations) || stations.length < 2) {
@@ -25,13 +25,14 @@ export function buildWellboreGeometry(stations) {
   const points = stations.map(project);
   const firstMD = stations[0].md_ft;
   const lastMD = stations[stations.length - 1].md_ft;
-  const pointAt = (md) => project(stationAt(stations, md));
+  const sample = (md) => lookupStation(stations, md);
+  const pointAt = (md) => project(sample(md));
   const radius = Math.max(Math.hypot(...max.map((value, axis) => (value - min[axis]) * scale)) / 2, 1);
   const head = points[0], toe = points[points.length - 1];
   const dx = toe[0] - head[0], dz = toe[2] - head[2];
   const length = Math.hypot(dx, dz);
   const side = length > 1e-6 ? [-dz / length, 0, dx / length] : [0, 0, 1];
-  return { points, project, pointAt, firstMD, lastMD, radius, floorY: (min[1] - origin[1]) * scale - 1.5, side };
+  return { points, project, sample, pointAt, firstMD, lastMD, radius, floorY: (min[1] - origin[1]) * scale - 1.5, side };
 }
 
 const normalize = (vector) => {
@@ -50,8 +51,8 @@ export function fitWellboreCamera(points, direction, aspect, fov = 40, padding =
   const up = cross(back, right);
   const tanV = Math.tan(fov * Math.PI / 360);
   const tanH = tanV * aspect;
-  const distance = Math.max(4, ...points.map((point) => dot(point, back) +
-    padding * Math.max(Math.abs(dot(point, right)) / tanH, Math.abs(dot(point, up)) / tanV)));
+  const distance = points.reduce((max, point) => Math.max(max, dot(point, back) +
+    padding * Math.max(Math.abs(dot(point, right)) / tanH, Math.abs(dot(point, up)) / tanV)), 4);
   return { position: back.map((value) => value * distance), up, distance };
 }
 
@@ -92,6 +93,6 @@ function demoStations() {
 
 export const DEMO_WELLBORE = {
   survey_id: "demo-wellbore",
-  well_name: "Demo horizontal well",
+  well_name: "SYNTHETIC DEMO — East lateral",
   stations: demoStations(),
 };

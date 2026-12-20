@@ -53,21 +53,27 @@ class EdgeSink:
             if events:
                 self.store.record_events(events, is_historical_sync=historical)
         result = None
-        if any(c in channels or c in bad for c in ENCODER_CHANNELS):
+        missing = set(missing)
+        if any(c in channels or c in bad or c in missing for c in ENCODER_CHANNELS):
             now = time.monotonic()
+            cache = {} if historical else self._encoders
             for c in missing:
-                self._encoders.pop(c, None)
+                cache.pop(c, None)
             for c in ENCODER_CHANNELS:
                 if c in bad:
-                    self._encoders.pop(c, None)
+                    cache.pop(c, None)
                 elif c in channels:
-                    self._encoders[c] = (channels[c], now)
-            fresh = {c: v for c, (v, seen) in self._encoders.items() if now - seen <= self.encoder_max_age_s}
+                    cache[c] = (channels[c], now)
+            fresh = {c: v for c, (v, seen) in cache.items() if now - seen <= self.encoder_max_age_s}
             depths = {c: fresh.get(c) for c in ENCODER_CHANNELS}
             result = self.store.record_consensus(
                 [{"ts": ts, "depths": depths, "excluded": sorted(bad & set(ENCODER_CHANNELS))}],
                 is_historical_sync=historical)[0]
         return {"ts": ts, "channels": channels, "bad": sorted(bad), "consensus": result}
+
+    def invalidate(self, channels: Iterable[str]) -> None:
+        for channel in channels:
+            self._encoders.pop(channel, None)
 
 
 class BaseDaqAdapter(abc.ABC):
@@ -113,7 +119,8 @@ class BaseDaqAdapter(abc.ABC):
         missing = () if self.config.connection.get("mode") == "subscribe" else (
             set(self.tags) - {r.channel for r in readings})
         out = self.sink.ingest(readings, ts=ts, missing=missing)
-        self.last_ok = time.monotonic()
+        if out["channels"]:
+            self.last_ok = time.monotonic()
         return out
 
     async def run(self, stop: asyncio.Event) -> None:
@@ -126,6 +133,8 @@ class BaseDaqAdapter(abc.ABC):
                     readings = await self.poll_or_subscribe()
                     if readings:
                         self.emit(readings)
+                    elif self.config.connection.get("mode") != "subscribe":
+                        self.sink.invalidate(self.tags)
                     try:
                         await asyncio.wait_for(stop.wait(), self.poll_interval_s)
                     except asyncio.TimeoutError:
@@ -137,6 +146,7 @@ class BaseDaqAdapter(abc.ABC):
                 log.warning("%s failed (%s); reconnect in %.1fs", self.config.name, self.last_error, delay)
             finally:
                 self.connected = False
+                self.sink.invalidate(self.tags)
                 try:
                     await self.disconnect()
                 except Exception:

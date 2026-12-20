@@ -47,6 +47,25 @@ def test_full_queue_rejects_without_discarding_accepted_events(tmp_path):
     outbox.close()
 
 
+def test_claim_order_matches_reference_with_backlog_and_delayed_retry(tmp_path):
+    outbox = SQLiteOutbox(str(tmp_path / "queue.sqlite3"))
+    for i in reversed(range(300)):
+        outbox.enqueue({"client_id": f"sample-{i:03}", "event_at": f"2026-01-01T00:00:{i % 60:02}Z"})
+    outbox._db.execute("UPDATE telemetry_events SET next_attempt_at=1e12 WHERE event_id='sample-000'")
+    outbox._db.commit()
+    reference = outbox._db.execute(
+        "SELECT event_id, payload FROM telemetry_events NOT INDEXED "
+        "WHERE status='pending' AND next_attempt_at=0 ORDER BY created_at, event_id"
+    ).fetchall()
+    for row in reference:
+        item = outbox.claim_next()
+        assert (item["event_id"], item["payload"]) == tuple(row)
+        outbox.mark_published(item["event_id"])
+    assert outbox.claim_next() is None
+    assert outbox.pending_count() == 1
+    outbox.close()
+
+
 def test_outbox_rejects_non_json_numeric_values(tmp_path):
     outbox = SQLiteOutbox(str(tmp_path / "edge.sqlite3"))
     with pytest.raises(ValueError):
